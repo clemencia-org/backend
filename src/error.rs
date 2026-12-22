@@ -9,7 +9,7 @@ use crate::response;
 pub enum Code {
     Unknown,
     FailedToHashPassword,
-
+    UserNotFound,
     SQL,
 }
 

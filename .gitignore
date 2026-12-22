@@ -20,6 +20,8 @@ rustc-ice-*.txt
 .idea/
 .vscode/
 
+# .env contains secrets
+.env
 
 # Added by cargo
 

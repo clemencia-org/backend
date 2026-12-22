@@ -1,13 +1,16 @@
 use std::collections::HashMap;
-
-use tokio::io::{AsyncBufRead, AsyncBufReadExt};
+use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncReadExt};
+use tracing::debug;
 
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Request {
     pub method: Method,
     pub path: String,
     pub headers: HashMap<String, String>,
+    pub body: Vec<u8>,
 }
+
+// TODO: Add more methods
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Hash)]
 pub enum Method {
     Get,
@@ -25,6 +28,8 @@ impl TryFrom<&str> for Method {
         }
     }
 }
+
+static MAX_BODY_LEN: usize = 1024 * 1024; // 1MiB
 
 pub async fn parse(mut stream: impl AsyncBufRead + Unpin) -> anyhow::Result<Request> {
     let mut buf = String::new();
@@ -52,7 +57,10 @@ pub async fn parse(mut stream: impl AsyncBufRead + Unpin) -> anyhow::Result<Requ
         }
 
         let mut comps = buf.split(":");
-        let key = comps.next().ok_or(anyhow::anyhow!("missing header name"))?;
+        let key = comps
+            .next()
+            .ok_or(anyhow::anyhow!("missing header name"))?
+            .to_lowercase();
         let value = comps
             .next()
             .ok_or(anyhow::anyhow!("missing header value"))?
@@ -61,9 +69,27 @@ pub async fn parse(mut stream: impl AsyncBufRead + Unpin) -> anyhow::Result<Requ
         headers.insert(key.to_string(), value.to_string());
     }
 
+    let mut len = match headers.get("content-length") {
+        Some(l) => l.parse::<usize>().unwrap(),
+        None => 0,
+    };
+
+    if len > MAX_BODY_LEN {
+        len = MAX_BODY_LEN;
+    }
+
+    let mut buf = vec![0; len];
+    stream.read_exact(&mut buf).await?;
+
+    debug!(
+        "Read HTTP request's body: {}",
+        String::from_utf8(buf.clone())?
+    );
+
     Ok(Request {
         method,
         path,
         headers,
+        body: Vec::from(buf),
     })
 }

@@ -4,6 +4,7 @@ use tokio::{io::BufStream, net::TcpListener};
 use tracing::info;
 
 mod error;
+mod handlers;
 mod languages;
 mod request;
 mod response;
@@ -54,6 +55,7 @@ async fn main() -> anyhow::Result<()> {
                 Ok(req) => {
                     info!(?req, "incoming request");
 
+                    // Make sure it's looking for the API, 404 if not.
                     if req.path != "/api" && !req.path.starts_with("/api/") {
                         response::Response::from_error(
                             response::HttpStatus::NotFound,
@@ -62,34 +64,23 @@ async fn main() -> anyhow::Result<()> {
                         .write(&mut stream)
                         .await
                         .unwrap();
-                    } else {
-                        match req.method {
-                            request::Method::Get => {
-                                response::Response::from_error(
-                                    response::HttpStatus::Unauthorized,
-                                    error::Code::Unknown,
-                                )
-                                .write(&mut stream)
-                                .await
-                                .unwrap();
-                            }
 
-                            request::Method::Post => {
-                                response::Response::new_user(
-                                    &p,
-                                    "m18".to_string(),
-                                    "hi123".to_string(),
-                                )
-                                .await
-                                .write(&mut stream)
-                                .await
-                                .unwrap();
-                            }
-                        }
+                        return;
+                    }
+
+                    match req.method {
+                        request::Method::Get => handlers::get(req, &p, &mut stream).await,
+                        request::Method::Post => handlers::post(req, &p, &mut stream).await,
                     }
                 }
+
+                // Parsing failed, Bad HTTP Request.
                 Err(e) => {
                     info!(?e, "failed to parse request");
+                    response::Response::from_error(
+                        response::HttpStatus::BadRequest,
+                        error::Code::Unknown,
+                    );
                 }
             }
         });

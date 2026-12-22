@@ -7,13 +7,14 @@ use serde_json::json;
 use sha2::Digest;
 use sqlx::postgres;
 use std::io::Cursor;
-use tracing::{debug, error, instrument};
+use tracing::debug;
 use uuid::Uuid;
 
 #[derive(Serialize, Deserialize, sqlx::FromRow)]
 pub struct User {
     pub id: i64,
-    pub name: String,
+    pub username: String,
+    pub email: String,
     #[serde(skip_serializing)]
     pub password: String,
     #[sqlx(skip)]
@@ -82,21 +83,26 @@ async fn issue_token(pool: &postgres::PgPool, id: i64) -> anyhow::Result<String>
 }
 
 impl User {
-    pub fn new(name: String, password: String) -> Result<Self, error::Code> {
+    pub fn new(username: String, email: String, password: String) -> Result<Self, error::Code> {
         Ok(User {
             id: 0,
-            name,
+            username,
+            email,
             password: hash_password(&password)?,
             languages: Vec::new(),
         })
     }
 
-    pub async fn find_in_db(pool: &postgres::PgPool, name: String) -> Result<Self, error::Code> {
-        let user =
-            sqlx::query_as::<_, User>("SELECT id, name, password FROM users WHERE name = $1")
-                .bind(name)
-                .fetch_optional(pool)
-                .await?;
+    pub async fn find_in_db(
+        pool: &postgres::PgPool,
+        username: String,
+    ) -> Result<Self, error::Code> {
+        let user = sqlx::query_as::<_, User>(
+            "SELECT id, username, password, email FROM users WHERE username = $1",
+        )
+        .bind(username)
+        .fetch_optional(pool)
+        .await?;
 
         match user {
             Some(user) => Ok(user),
@@ -107,10 +113,11 @@ impl User {
     pub async fn register_in_db(self, pool: &postgres::PgPool) -> Result<Self, error::Code> {
         sqlx::query!(
             r#"
-            INSERT INTO users (name, password)
-            VALUES ($1, $2)
+            INSERT INTO users (username, email, password)
+            VALUES ($1, $2, $3)
             "#,
-            self.name,
+            self.username,
+            self.email,
             self.password
         )
         .execute(pool)
@@ -123,28 +130,35 @@ impl User {
 
 impl response::Response<Cursor<Vec<u8>>> {
     pub fn from_user(user: User) -> Self {
-        response::Response::from_json(response::HttpStatus::Success, json!(user))
+        response::Response::from_json(response::HttpStatus::Ok, json!(user))
     }
 
-    pub async fn new_user(pool: &postgres::PgPool, name: String, password: String) -> Self {
+    pub async fn new_user(
+        pool: &postgres::PgPool,
+        username: String,
+        email: String,
+        password: String,
+    ) -> Self {
         async fn inner(
             pool: &postgres::PgPool,
-            name: String,
+            username: String,
+            email: String,
             password: String,
         ) -> Result<response::Response<Cursor<Vec<u8>>>, error::Code> {
-            let user = User::new(name, password).inspect_err(|_| debug!("new user failed"))?;
+            let user =
+                User::new(username, email, password).inspect_err(|_| debug!("new user failed"))?;
             let user = user.register_in_db(pool).await?;
+            let user = User::find_in_db(pool, user.username).await?; // Cannot fail
             let token = issue_token(pool, user.id).await?;
 
-            let user = User::find_in_db(pool, user.name).await?; // Cannot fail
 
             Ok(response::Response::from_json(
-                response::HttpStatus::Success,
+                response::HttpStatus::Ok,
                 json!(UserRegisterationResponse { user, token }),
             ))
         }
 
-        match inner(pool, name, password).await {
+        match inner(pool, username, email, password).await {
             Ok(resp) => resp,
             Err(e) => response::Response::from_error(response::HttpStatus::InternalServerError, e),
         }

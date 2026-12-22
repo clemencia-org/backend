@@ -17,8 +17,9 @@ pub struct Response<S: AsyncRead + Unpin> {
 pub enum HttpStatus {
     Unauthorized,
     InternalServerError,
-    Success,
-    NotFound
+    Ok,
+    NotFound,
+    BadRequest,
 }
 
 impl<S: AsyncRead + Unpin> Response<S> {
@@ -47,7 +48,8 @@ impl<S: AsyncRead + Unpin> Response<S> {
 impl Display for HttpStatus {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
-            HttpStatus::Success => write!(f, "200 Success"),
+            HttpStatus::Ok => write!(f, "200 Ok"),
+            HttpStatus::BadRequest => write!(f, "400 Bad Request"),
             HttpStatus::Unauthorized => write!(f, "401 Unauthorized"),
             HttpStatus::NotFound => write!(f, "404 Not Found"),
             HttpStatus::InternalServerError => write!(f, "500 Internal Server Error"),

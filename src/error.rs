@@ -11,6 +11,9 @@ pub enum Code {
     FailedToHashPassword,
     UserNotFound,
     SQL,
+    MissingFields,
+    InvalidEndpoint,
+    IncorrectContentType,
 }
 
 #[derive(Serialize, Deserialize)]

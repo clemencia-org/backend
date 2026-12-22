@@ -1,0 +1,21 @@
+[package]
+name = "clemencia-backend"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.105"
+argon2 = "0.6.0"
+chrono = "0.4.46"
+dotenv = "0.15.0"
+hex = "0.4.3"
+jsonwebtoken = { version = "12.0.0", features = ["aws_lc_rs"] }
+maplit = "1.0.2"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+sqlx = { version = "0.9.1", features = ["chrono", "postgres", "runtime-tokio", "uuid"] }
+tokio = { version = "1.55.0", features = ["full"] }
+tracing = "0.1.45"
+tracing-subscriber = "0.3.24"
+uuid = { version = "1.29.3", features = ["serde", "v4"] }

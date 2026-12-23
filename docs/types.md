@@ -11,4 +11,4 @@ This type is a description of a user's data.
 | `username` | `string` | The username of the user. |
 | `email` | `string` | The e-mail of the user. |
 | `id` | `number` | The ID of the user. |
-| `languages` | `list<(number, number)>` | A list of the user's studied languages. |
+| `languages` | `list<list<2, number>>` | A list of the user's studied languages. |

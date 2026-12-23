@@ -11,11 +11,11 @@ pub enum Code {
     FailedToHashPassword,
     UserNotFound,
     SQL,
-    MissingFields,
+    InvalidPayload,
     InvalidEndpoint,
     IncorrectContentType,
     UsernameAlreadyExists,
-    EmailAlreadyExists,
+    PasswordIncorrect,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -26,6 +26,12 @@ pub struct Error {
 
 impl From<argon2::password_hash::Error> for Code {
     fn from(_: argon2::password_hash::Error) -> Self {
+        Self::FailedToHashPassword
+    }
+}
+
+impl From<argon2::password_hash::phc::Error> for Code {
+    fn from(_: argon2::password_hash::phc::Error) -> Self {
         Self::FailedToHashPassword
     }
 }

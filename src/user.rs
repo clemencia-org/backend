@@ -1,7 +1,7 @@
 use crate::error;
 use crate::error::Code::UserNotFound;
 use crate::response;
-use argon2::{Argon2, PasswordHasher};
+use argon2::{Argon2, PasswordHasher, PasswordVerifier};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha2::Digest;
@@ -126,6 +126,30 @@ impl User {
 
         Ok(self)
     }
+
+    pub async fn verify_password(
+        &self,
+        pool: &postgres::PgPool,
+        password: String,
+    ) -> Result<bool, error::Code> {
+        let row = sqlx::query!(
+            r#"
+                    SELECT password FROM users WHERE id = $1
+                    "#,
+            self.id
+        )
+        .fetch_optional(pool)
+        .await?;
+
+        let Some(row) = row else {
+            return Ok(false);
+        };
+
+        let hash = argon2::PasswordHash::new(&row.password)?;
+        Ok(Argon2::default()
+            .verify_password(password.as_bytes(), &hash)
+            .is_ok())
+    }
 }
 
 impl response::Response<Cursor<Vec<u8>>> {
@@ -150,7 +174,6 @@ impl response::Response<Cursor<Vec<u8>>> {
             let user = user.register_in_db(pool).await?;
             let user = User::find_in_db(pool, user.username).await?; // Cannot fail
             let token = issue_token(pool, user.id).await?;
-
 
             Ok(response::Response::from_json(
                 response::HttpStatus::Ok,

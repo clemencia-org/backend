@@ -9,22 +9,23 @@ use tracing::debug;
 
 mod post;
 
-pub async fn check_payload_fields<O: AsyncWrite + Unpin>(
-    fields: Vec<String>,
+async fn check_payload<O: AsyncWrite + Unpin, T: serde::de::DeserializeOwned>(
     payload: serde_json::Value,
     stream: &mut O,
-) -> bool {
-    for field in fields {
-        if payload.get(field).is_none() {
-            Response::from_error(response::HttpStatus::BadRequest, error::Code::MissingFields)
-                .write(stream)
-                .await
-                .unwrap();
-            return false;
+) -> Option<T> {
+    match serde_json::from_value::<T>(payload) {
+        Ok(payload) => Some(payload),
+        Err(_) => {
+            Response::from_error(
+                response::HttpStatus::BadRequest,
+                error::Code::InvalidPayload,
+            )
+            .write(stream)
+            .await
+            .unwrap();
+            None
         }
     }
-
-    true
 }
 
 fn get_json_body(req: Request) -> serde_json::Value {
@@ -88,6 +89,7 @@ pub async fn post<O: AsyncWrite + Unpin>(req: Request, pool: &postgres::PgPool, 
 
     match endpoint.as_str() {
         "register" => post::register(get_json_body(req), pool, stream).await,
+        "login" => post::login(get_json_body(req), pool, stream).await,
         _ => {
             Response::from_error(
                 response::HttpStatus::BadRequest,

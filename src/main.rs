@@ -41,7 +41,6 @@ async fn main() {
 
     let state = State { db };
     let router = axum::Router::new()
-        .route("/", axum::routing::get(|| async {}))
         .route(
             "/api/register",
             axum::routing::post(handlers::post::register),

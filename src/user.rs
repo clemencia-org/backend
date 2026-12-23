@@ -1,30 +1,31 @@
-use crate::error;
-use crate::error::Code::UserNotFound;
-use crate::response;
+use crate::{entities, error};
 use argon2::{Argon2, PasswordHasher, PasswordVerifier};
+use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter};
 use serde::Serialize;
-use serde_json::json;
 use sha2::Digest;
-use sqlx::postgres;
-use std::io::Cursor;
 use tracing::debug;
 use uuid::Uuid;
 
-#[derive(Serialize, sqlx::FromRow)]
+#[derive(Serialize)]
 pub struct User {
     pub id: i64,
     pub username: String,
     pub email: String,
     #[serde(skip_serializing)]
     pub password: String,
-    #[sqlx(skip)]
     pub languages: Vec<(u8, u8)>,
 }
 
-#[derive(Serialize)]
-struct UserRegisterationResponse {
-    pub user: User,
-    pub token: String,
+impl From<entities::user::Model> for User {
+    fn from(user: entities::user::Model) -> Self {
+        Self {
+            id: user.id,
+            username: user.username,
+            email: user.email,
+            password: user.password,
+            languages: user.languages,
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -40,14 +41,14 @@ fn hash_token(token: &str) -> String {
     hex::encode(hasher.finalize())
 }
 
-fn hash_password(password: &str) -> Result<String, argon2::password_hash::Error> {
+fn hash_password(password: &str) -> Result<String, error::Code> {
     let salt = argon2::password_hash::try_generate_salt()?;
     Ok(Argon2::default()
         .hash_password_with_salt(password.as_bytes(), &salt)?
         .to_string())
 }
 
-async fn issue_token(pool: &postgres::PgPool, id: i64) -> anyhow::Result<String> {
+pub async fn issue_token(db: &sea_orm::DatabaseConnection, id: i64) -> anyhow::Result<String> {
     let jti = Uuid::new_v4();
     let expires = chrono::Utc::now() + chrono::TimeDelta::minutes(120);
 
@@ -65,19 +66,14 @@ async fn issue_token(pool: &postgres::PgPool, id: i64) -> anyhow::Result<String>
         &jsonwebtoken::EncodingKey::from_secret(secret.as_bytes())?,
     )?;
 
-    sqlx::query!(
-        r#"
-        INSERT INTO auth_tokens (jti, id, hash, expires)
-        VALUES ($1, $2, $3, $4)
-        "#,
-        jti,
-        id,
-        hash_token(&token),
-        expires
-    )
-    .execute(pool)
-    .await
-    .inspect_err(|e| debug!("inserting auth token failed: {e}"))?;
+    let active = entities::auth_token::ActiveModel {
+        jti: sea_orm::Set(jti),
+        id: sea_orm::Set(id),
+        hash: sea_orm::Set(hash_token(&token)),
+        expires: sea_orm::Set(expires.into()),
+    };
+
+    active.insert(db).await?;
 
     Ok(token)
 }
@@ -94,96 +90,53 @@ impl User {
     }
 
     pub async fn find_in_db(
-        pool: &postgres::PgPool,
+        db: &sea_orm::DatabaseConnection,
         username: String,
     ) -> Result<Self, error::Code> {
-        let user = sqlx::query_as::<_, User>(
-            "SELECT id, username, password, email FROM users WHERE username = $1",
-        )
-        .bind(username)
-        .fetch_optional(pool)
-        .await?;
+        let user = entities::user::Entity::find()
+            .filter(entities::user::Column::Username.eq(username))
+            .one(db)
+            .await?;
 
         match user {
-            Some(user) => Ok(user),
-            None => Err(UserNotFound),
+            Some(model) => Ok(model.into()),
+            None => Err(error::Code::UserNotFound),
         }
     }
 
-    pub async fn register_in_db(self, pool: &postgres::PgPool) -> Result<Self, error::Code> {
-        sqlx::query!(
-            r#"
-            INSERT INTO users (username, email, password)
-            VALUES ($1, $2, $3)
-            "#,
-            self.username,
-            self.email,
-            self.password
-        )
-        .execute(pool)
-        .await
-        .inspect_err(|e| debug!("Inserting user failed: {e}"))?;
+    pub async fn register_in_db(
+        self,
+        db: &sea_orm::DatabaseConnection,
+    ) -> Result<Self, error::Code> {
+        let active = entities::user::ActiveModel {
+            id: sea_orm::ActiveValue::NotSet,
+            username: sea_orm::Set(self.username),
+            email: sea_orm::Set(self.email),
+            password: sea_orm::Set(self.password),
+        };
 
-        Ok(self)
+        let inserted = active
+            .insert(db)
+            .await
+            .inspect_err(|e| debug!("Inserting user failed: {e}"))?;
+
+        let mut user: User = inserted.into();
+        user.languages = self.languages;
+        Ok(user)
     }
 
     pub async fn verify_password(
         &self,
-        pool: &postgres::PgPool,
+        db: &sea_orm::DatabaseConnection,
         password: String,
     ) -> Result<bool, error::Code> {
-        let row = sqlx::query!(
-            r#"
-                    SELECT password FROM users WHERE id = $1
-                    "#,
-            self.id
-        )
-        .fetch_optional(pool)
-        .await?;
-
-        let Some(row) = row else {
+        let Some(model) = entities::user::Entity::find_by_id(self.id).one(db).await? else {
             return Ok(false);
         };
 
-        let hash = argon2::PasswordHash::new(&row.password)?;
+        let hash = argon2::PasswordHash::new(&model.password)?;
         Ok(Argon2::default()
             .verify_password(password.as_bytes(), &hash)
             .is_ok())
-    }
-}
-
-impl response::Response<Cursor<Vec<u8>>> {
-    pub fn from_user(user: User) -> Self {
-        response::Response::from_json(response::HttpStatus::Ok, json!(user))
-    }
-
-    pub async fn new_user(
-        pool: &postgres::PgPool,
-        username: String,
-        email: String,
-        password: String,
-    ) -> Self {
-        async fn inner(
-            pool: &postgres::PgPool,
-            username: String,
-            email: String,
-            password: String,
-        ) -> Result<response::Response<Cursor<Vec<u8>>>, error::Code> {
-            let user =
-                User::new(username, email, password).inspect_err(|_| debug!("new user failed"))?;
-            let user = user.register_in_db(pool).await?;
-            let user = User::find_in_db(pool, user.username).await?; // Cannot fail
-            let token = issue_token(pool, user.id).await?;
-
-            Ok(response::Response::from_json(
-                response::HttpStatus::Ok,
-                json!(UserRegisterationResponse { user, token }),
-            ))
-        }
-
-        match inner(pool, username, email, password).await {
-            Ok(resp) => resp,
-            Err(e) => response::Response::from_error(response::HttpStatus::InternalServerError, e),
-        }
     }
 }

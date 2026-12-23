@@ -1,31 +1,31 @@
+use axum::response::IntoResponse;
 use dotenv::dotenv;
-use sqlx::postgres;
-use tokio::{io::BufStream, net::TcpListener};
-use tracing::info;
+use state::State;
 
+mod entities;
 mod error;
 mod handlers;
 mod languages;
-mod request;
-mod response;
+mod state;
 mod user;
+mod validated;
 
 static DEFAULT_PORT: &str = "8080";
 static DEFAULT_ADDR: &str = "0.0.0.0";
 
 #[tokio::main]
-async fn main() -> anyhow::Result<()> {
+async fn main() {
     tracing_subscriber::fmt::init();
     dotenv().ok();
 
-    // Connect to the DB
-    let pool = postgres::PgPoolOptions::new()
-        .max_connections(1)
-        .connect(&std::env::var("DATABASE_URL").expect("DATABASE_URL must be set"))
-        .await
-        .expect("Failed to create pool");
+    let mut opt = sea_orm::ConnectOptions::new(
+        std::env::var("DATABASE_URL").expect("DATABASE_URL must be set"),
+    );
+    opt.max_connections(1);
 
-    info!("Successfully connected to the DataBase");
+    let db = sea_orm::Database::connect(opt)
+        .await
+        .expect("Failed to connect to database");
 
     // Get address from cmdline if provided
     let addr = std::env::args()
@@ -36,53 +36,27 @@ async fn main() -> anyhow::Result<()> {
     let port: u16 = std::env::args()
         .nth(2)
         .unwrap_or_else(|| DEFAULT_PORT.to_string())
-        .parse()?;
+        .parse()
+        .unwrap();
 
-    // Listen on provided address
-    let listener = TcpListener::bind(format!("{addr}:{port}")).await.unwrap();
+    let state = State { db };
+    let router = axum::Router::new()
+        .route("/", axum::routing::get(|| async {}))
+        .route(
+            "/api/register",
+            axum::routing::post(handlers::post::register),
+        )
+        .route("/api/login", axum::routing::post(handlers::post::login))
+        .fallback(fallback)
+        .with_state(state);
 
-    info!("listening on: {}", listener.local_addr()?);
+    let listener = tokio::net::TcpListener::bind(format!("{addr}:{port}"))
+        .await
+        .unwrap();
 
-    loop {
-        let (stream, addr) = listener.accept().await?;
-        let mut stream = BufStream::new(stream);
-        let p = pool.clone();
+    axum::serve(listener, router).await.unwrap();
+}
 
-        tokio::spawn(async move {
-            info!(?addr, "new connection");
-
-            match request::parse(&mut stream).await {
-                Ok(req) => {
-                    info!(?req, "incoming request");
-
-                    // Make sure it's looking for the API, 404 if not.
-                    if req.path != "/api" && !req.path.starts_with("/api/") {
-                        response::Response::from_error(
-                            response::HttpStatus::NotFound,
-                            error::Code::Unknown,
-                        )
-                        .write(&mut stream)
-                        .await
-                        .unwrap();
-
-                        return;
-                    }
-
-                    match req.method {
-                        request::Method::Get => handlers::get(req, &p, &mut stream).await,
-                        request::Method::Post => handlers::post(req, &p, &mut stream).await,
-                    }
-                }
-
-                // Parsing failed, Bad HTTP Request.
-                Err(e) => {
-                    info!(?e, "failed to parse request");
-                    response::Response::from_error(
-                        response::HttpStatus::BadRequest,
-                        error::Code::Unknown,
-                    );
-                }
-            }
-        });
-    }
+async fn fallback(_: axum::http::Uri) -> impl IntoResponse {
+    error::Code::InvalidEndpoint
 }

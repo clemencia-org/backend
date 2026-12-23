@@ -1,93 +1,93 @@
-use std::io::Cursor;
-
 use crate::{
     error,
-    handlers::check_payload,
-    response::{self, Response},
-    user::User,
+    state::State,
+    user::{self, User},
+    validated,
 };
-use serde::Deserialize;
-use sqlx::postgres;
-use tokio::io::AsyncWrite;
+use axum::{
+    extract,
+    response::{IntoResponse, Response},
+};
+use serde::{Deserialize, Serialize};
 
+// /api/register
 #[derive(Deserialize)]
-struct RegisterReq {
+pub struct RegisterReq {
     username: String,
     email: String,
     password: String,
 }
-pub async fn register<O: AsyncWrite + Unpin>(
-    body: serde_json::Value,
-    pool: &postgres::PgPool,
-    stream: &mut O,
-) {
-    let req: Option<RegisterReq> = check_payload(body, stream).await;
-    if req.is_none() {
-        return;
-    }
 
-    let req = req.unwrap();
+#[derive(Serialize)]
+struct RegisterResp {
+    user: User,
+    token: String,
+}
 
-    let user = User::find_in_db(pool, req.username.clone()).await;
-    if user.is_ok() {
-        Response::from_error(
-            response::HttpStatus::Conflict,
-            error::Code::UsernameAlreadyExists,
-        )
-        .write(stream)
-        .await
-        .unwrap();
-    } else {
-        Response::new_user(pool, req.username, req.email, req.password)
-            .await
-            .write(stream)
-            .await
-            .unwrap();
+impl Into<Response> for RegisterResp {
+    fn into(self) -> Response {
+        (axum::http::StatusCode::OK, axum::Json(self)).into_response()
     }
 }
 
+pub async fn register(
+    extract::State(state): extract::State<State>,
+    validated::Json(req): validated::Json<RegisterReq>,
+) -> Response {
+    match try_register(state, req).await {
+        Ok(resp) => resp,
+        Err(e) => e.into(),
+    }
+}
+
+async fn try_register(state: State, req: RegisterReq) -> Result<Response, error::Code> {
+    let user = User::find_in_db(&state.db, req.username.clone()).await;
+    if user.is_ok() {
+        return Err(error::Code::UsernameAlreadyExists);
+    }
+
+    let user = User::new(req.username, req.email, req.password)?;
+    let user = user.register_in_db(&state.db).await?;
+
+    let token = user::issue_token(&state.db, user.id).await?;
+
+    Ok(RegisterResp { user, token }.into())
+}
+
+// /api/login
 #[derive(Deserialize)]
-struct LoginReq {
+pub struct LoginReq {
     username: String,
     password: String,
 }
-pub async fn login<O: AsyncWrite + Unpin>(
-    body: serde_json::Value,
-    pool: &postgres::PgPool,
-    stream: &mut O,
-) {
-    let req: Option<LoginReq> = check_payload(body, stream).await;
-    if req.is_none() {
-        return;
-    }
 
-    let resp = match authenticate(req.unwrap(), pool).await {
-        Ok(resp) => resp,
-        Err(resp) => resp,
-    };
-
-    resp.write(stream).await.unwrap();
+#[derive(Serialize)]
+struct LoginResp {
+    user: User,
 }
 
-async fn authenticate(
-    req: LoginReq,
-    pool: &postgres::PgPool,
-) -> Result<Response<Cursor<Vec<u8>>>, Response<Cursor<Vec<u8>>>> {
-    let user = User::find_in_db(pool, req.username)
-        .await
-        .map_err(|e| Response::from_error(response::HttpStatus::InternalServerError, e))?;
+impl Into<Response> for LoginResp {
+    fn into(self) -> Response {
+        (axum::http::StatusCode::OK, axum::Json(self)).into_response()
+    }
+}
 
-    let valid = user
-        .verify_password(pool, req.password)
-        .await
-        .map_err(|e| Response::from_error(response::HttpStatus::InternalServerError, e))?;
+pub async fn login(
+    extract::State(state): extract::State<State>,
+    validated::Json(req): validated::Json<LoginReq>,
+) -> Response {
+    match try_login(state, req).await {
+        Ok(resp) => resp,
+        Err(e) => e.into(),
+    }
+}
 
+async fn try_login(state: State, req: LoginReq) -> Result<Response, error::Code> {
+    let user = User::find_in_db(&state.db, req.username).await?;
+    let valid = user.verify_password(&state.db, req.password).await?;
     if !valid {
-        return Err(Response::from_error(
-            response::HttpStatus::Conflict,
-            error::Code::PasswordIncorrect,
-        ));
+        return Err(error::Code::PasswordIncorrect);
     }
 
-    Ok(Response::from_user(user))
+    Ok(LoginResp { user }.into())
 }

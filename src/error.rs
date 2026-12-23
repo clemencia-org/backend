@@ -1,27 +1,32 @@
-use std::io::Cursor;
-
-use serde::{Deserialize, Serialize};
-use serde_json::json;
-
-use crate::response;
+use axum::{
+    http::StatusCode,
+    response::{IntoResponse, Response},
+};
+use serde::Serialize;
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Hash)]
 pub enum Code {
     Unknown,
     FailedToHashPassword,
+    FailedToGetRandomNumber,
     UserNotFound,
-    SQL,
+    DB,
     InvalidPayload,
     InvalidEndpoint,
-    IncorrectContentType,
     UsernameAlreadyExists,
     PasswordIncorrect,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize)]
 pub struct Error {
     message: String,
     pub code: u8,
+}
+
+impl From<getrandom::Error> for Code {
+    fn from(_: getrandom::Error) -> Self {
+        Self::FailedToGetRandomNumber
+    }
 }
 
 impl From<argon2::password_hash::Error> for Code {
@@ -36,9 +41,9 @@ impl From<argon2::password_hash::phc::Error> for Code {
     }
 }
 
-impl From<sqlx::Error> for Code {
-    fn from(_: sqlx::Error) -> Self {
-        Self::SQL
+impl From<sea_orm::DbErr> for Code {
+    fn from(_: sea_orm::DbErr) -> Self {
+        Self::DB
     }
 }
 
@@ -48,14 +53,40 @@ impl From<anyhow::Error> for Code {
     }
 }
 
-impl response::Response<Cursor<Vec<u8>>> {
-    pub fn from_error(status: response::HttpStatus, code: Code) -> Self {
-        response::Response::from_json(
+impl Into<Response> for Code {
+    fn into(self) -> Response {
+        match self {
+            Self::Unknown
+            | Self::FailedToHashPassword
+            | Self::FailedToGetRandomNumber
+            | Self::DB
+            | Self::UserNotFound => Error::to_response(StatusCode::INTERNAL_SERVER_ERROR, self),
+            Self::UsernameAlreadyExists => Error::to_response(StatusCode::CONFLICT, self),
+            Self::PasswordIncorrect => Error::to_response(StatusCode::UNAUTHORIZED, self),
+            Self::InvalidPayload | Self::InvalidEndpoint => {
+                Error::to_response(StatusCode::BAD_REQUEST, self)
+            }
+        }
+    }
+}
+
+impl IntoResponse for Code {
+    fn into_response(self) -> Response {
+        self.into()
+    }
+}
+
+impl Error {
+    pub fn to_response(status: axum::http::StatusCode, code: Code) -> Response {
+        (
             status,
-            json!(Error {
-                message: status.to_string(),
-                code: code as u8
+            axum::Json(Error {
+                message: format!("{status} {}", status.canonical_reason().unwrap_or(""))
+                    .trim()
+                    .to_string(),
+                code: code as u8,
             }),
         )
+            .into_response()
     }
 }

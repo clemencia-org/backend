@@ -14,6 +14,8 @@ pub enum Code {
     MissingFields,
     InvalidEndpoint,
     IncorrectContentType,
+    UsernameAlreadyExists,
+    EmailAlreadyExists,
 }
 
 #[derive(Serialize, Deserialize)]

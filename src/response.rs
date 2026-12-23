@@ -20,6 +20,7 @@ pub enum HttpStatus {
     Ok,
     NotFound,
     BadRequest,
+    Conflict,
 }
 
 impl<S: AsyncRead + Unpin> Response<S> {
@@ -52,6 +53,7 @@ impl Display for HttpStatus {
             HttpStatus::BadRequest => write!(f, "400 Bad Request"),
             HttpStatus::Unauthorized => write!(f, "401 Unauthorized"),
             HttpStatus::NotFound => write!(f, "404 Not Found"),
+            HttpStatus::Conflict => write!(f, "409 Conflict"),
             HttpStatus::InternalServerError => write!(f, "500 Internal Server Error"),
         }
     }

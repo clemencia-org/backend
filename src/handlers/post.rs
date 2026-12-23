@@ -1,7 +1,12 @@
 use sqlx::postgres;
 use tokio::io::AsyncWrite;
 
-use crate::{handlers::check_payload_fields, response::Response};
+use crate::{
+    error,
+    handlers::check_payload_fields,
+    response::{self, Response},
+    user::User,
+};
 
 pub async fn register<O: AsyncWrite + Unpin>(
     body: serde_json::Value,
@@ -26,9 +31,20 @@ pub async fn register<O: AsyncWrite + Unpin>(
     let email = body.get("email").unwrap().to_string();
     let password = body.get("password").unwrap().to_string();
 
-    Response::new_user(pool, username, email, password)
-        .await
+    let user = User::find_in_db(pool, username.clone()).await;
+    if user.is_ok() {
+        Response::from_error(
+            response::HttpStatus::Conflict,
+            error::Code::UsernameAlreadyExists,
+        )
         .write(stream)
         .await
         .unwrap();
+    } else {
+        Response::new_user(pool, username, email, password)
+            .await
+            .write(stream)
+            .await
+            .unwrap();
+    }
 }

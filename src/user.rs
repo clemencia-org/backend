@@ -2,7 +2,7 @@ use crate::error;
 use crate::error::Code::UserNotFound;
 use crate::response;
 use argon2::{Argon2, PasswordHasher, PasswordVerifier};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::json;
 use sha2::Digest;
 use sqlx::postgres;
@@ -10,7 +10,7 @@ use std::io::Cursor;
 use tracing::debug;
 use uuid::Uuid;
 
-#[derive(Serialize, Deserialize, sqlx::FromRow)]
+#[derive(Serialize, sqlx::FromRow)]
 pub struct User {
     pub id: i64,
     pub username: String,
@@ -21,13 +21,13 @@ pub struct User {
     pub languages: Vec<(u8, u8)>,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize)]
 struct UserRegisterationResponse {
     pub user: User,
     pub token: String,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize)]
 struct Claims {
     pub sub: String,
     pub jti: Uuid,

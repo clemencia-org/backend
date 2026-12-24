@@ -21,6 +21,8 @@ The API will respond back as follows if no errors occur:
 | `token` | `string` | The authorization token of the user, valid for 2 hours. |
 | `user` | `User` | The created user's payload. |
 
+This operation provides a refresh token cookie to the browser.
+
 ## `/api/login` POST
 
 This endpoint will verify a user's password and return their data if it is
@@ -30,5 +32,20 @@ correct.
 | :---: | :---: | :--- |
 | `username` | `string` | The username of the user that's requesting the login. |
 | `password` | `string` | The password that the user provided. |
+| `stay_signed_in` | `boolean` | Whether the user would like to stay signed in, which validates a session for the next 30 days. If false, the session is valid for only 1 day. |
 
 The API will respond back with a `User` payload if successful.
+
+This operation provides a refresh token cookie to the browser.
+
+## `/api/refresh` POST
+
+This endpoint will refresh a user's access token and return the new one.
+
+| Field | Type | Description |
+| :---: | :---: | :--- |
+| `user_id` | `number` | The ID of the user that's requesting an access token refresh. |
+
+The API will respond back with a `token` string that represents the new access
+token. If a refresh token cookie is not provided by the browser, then this
+operation will fail.

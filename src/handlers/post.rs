@@ -16,7 +16,6 @@ use axum_extra::extract::{
     cookie::{Cookie, SameSite},
 };
 use serde::{Deserialize, Serialize};
-use tracing::debug;
 
 const REFRESH_COOKIE: &str = "refresh_token";
 
@@ -62,10 +61,7 @@ async fn try_register(
     }
 
     let user = User::new(req.username, req.email, req.password)?;
-
-    debug!("About to insert user in DB");
     let user = user.register_in_db(&state.db).await?;
-    debug!("Successfully inserted user into DB");
 
     let token = auth_token::new(state.secret, user.id)?;
 
@@ -109,10 +105,6 @@ pub async fn login(
     jar: CookieJar,
     validated::Json(req): validated::Json<LoginReq>,
 ) -> Response {
-    debug!(
-        "got login request: {}",
-        serde_json::to_string(&req).unwrap()
-    );
     match try_login(state, jar, req).await {
         Ok(resp) => resp,
         Err(e) => e.into(),

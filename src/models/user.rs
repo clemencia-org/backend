@@ -5,13 +5,35 @@ use serde::Serialize;
 use tracing::debug;
 
 #[derive(Serialize)]
+pub enum Role {
+    Member,
+    Premium,
+    Admin,
+}
+
+#[derive(Serialize)]
 pub struct User {
     pub id: i64,
     pub username: String,
+    pub name: Option<String>,
+    pub surname: Option<String>,
+    pub created_at: chrono::DateTime<chrono::Utc>,
     pub email: String,
     #[serde(skip_serializing)]
     pub password: String,
     pub languages: Vec<(u8, u8)>,
+    pub role: Role,
+    pub courses: Vec<i16>,
+}
+
+impl From<i16> for Role {
+    fn from(value: i16) -> Self {
+        match value {
+            0 => Self::Member,
+            1 => Self::Premium,
+            _ => Self::Admin,
+        }
+    }
 }
 
 impl From<entities::user::Model> for User {
@@ -19,9 +41,14 @@ impl From<entities::user::Model> for User {
         Self {
             id: user.id,
             username: user.username,
+            name: user.name,
+            surname: user.surname,
+            created_at: user.created_at.into(),
             email: user.email,
             password: user.password,
             languages: user.languages,
+            role: user.role.into(),
+            courses: user.courses,
         }
     }
 }
@@ -38,9 +65,14 @@ impl User {
         Ok(User {
             id: 0,
             username,
+            name: None,
+            surname: None,
+            created_at: chrono::Utc::now(),
             email,
             password: hash_password(&password)?,
             languages: Vec::new(),
+            role: Role::Member,
+            courses: Vec::new(),
         })
     }
 
@@ -66,8 +98,13 @@ impl User {
         let active = entities::user::ActiveModel {
             id: sea_orm::ActiveValue::NotSet,
             username: sea_orm::Set(self.username),
+            name: sea_orm::Set(None),
+            surname: sea_orm::Set(None),
+            created_at: sea_orm::Set(chrono::Utc::now().into()),
             email: sea_orm::Set(self.email),
             password: sea_orm::Set(self.password),
+            role: sea_orm::Set(Role::Member as i16),
+            courses: sea_orm::Set(Vec::new()),
         };
 
         let inserted = active

@@ -7,11 +7,16 @@ pub struct Model {
         #[sea_orm(primary_key)]
         pub id: i64,
         pub username: String,
+        pub name: Option<String>,
+        pub surname: Option<String>,
+        pub created_at: DateTimeWithTimeZone,
         pub email: String,
         #[serde(skip_serializing)]
         pub password: String,
         #[sea_orm(ignore)]
-        pub languages: Vec<(u8, u8)>
+        pub languages: Vec<(u8, u8)>,
+        pub role: i16,
+        pub courses: Vec<i16>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

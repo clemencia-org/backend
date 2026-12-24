@@ -24,8 +24,17 @@ impl MigrationTrait for Migration {
                             .auto_increment(),
                     )
                     .col(ColumnDef::new(Users::Username).string().not_null())
+                    .col(ColumnDef::new(Users::Name).string().null())
+                    .col(ColumnDef::new(Users::Surname).string().null())
+                    .col(ColumnDef::new(Users::CreatedAt).string().not_null())
                     .col(ColumnDef::new(Users::Email).string().not_null())
                     .col(ColumnDef::new(Users::Password).string().not_null())
+                    .col(ColumnDef::new(Users::Roles).small_integer().not_null())
+                    .col(
+                        ColumnDef::new(Users::Courses)
+                            .array(ColumnType::SmallInteger)
+                            .not_null(),
+                    )
                     .to_owned(),
             )
             .await
@@ -43,6 +52,11 @@ enum Users {
     Table,
     Id,
     Username,
+    Name,
+    Surname,
+    CreatedAt,
     Email,
     Password,
+    Roles,
+    Courses,
 }

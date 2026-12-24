@@ -1,5 +1,5 @@
 use crate::{entities, error};
-use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter};
+use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, TransactionTrait};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use tracing::debug;
@@ -56,32 +56,39 @@ impl RefreshToken {
         old: RawToken,
     ) -> Result<RawToken, error::Code> {
         let old_hash = hex::encode(Sha256::digest(hex::encode(old).as_bytes()));
-        let old_token = entities::refresh_token::Entity::find()
-            .filter(entities::refresh_token::Column::Hash.eq(old_hash))
-            .one(db)
-            .await?;
+        let now: sea_orm::entity::prelude::DateTimeWithTimeZone = chrono::Utc::now().into();
 
-        if old_token.clone().is_none() || old_token.clone().unwrap().user_id != user_id {
+        let txn = db.begin().await?;
+
+        let Some(old_token) = entities::refresh_token::Entity::find()
+            .filter(entities::refresh_token::Column::Hash.eq(old_hash))
+            .one(&txn)
+            .await?
+        else {
+            return Err(error::Code::InvalidRefreshToken);
+        };
+
+        if old_token.user_id != user_id || old_token.expires <= now {
             return Err(error::Code::InvalidRefreshToken);
         }
-
-        let old_token = old_token.unwrap();
 
         let mut bytes = [0u8; 32];
         getrandom::fill(&mut bytes)?;
 
-        let active = entities::refresh_token::ActiveModel {
-            id: sea_orm::Set(old_token.id),
-            user_id: sea_orm::Set(user_id),
-            hash: sea_orm::Set(hex::encode(Sha256::digest(hex::encode(bytes)))),
-            expires: sea_orm::Set((chrono::Utc::now() + expiry).into()),
-        };
+        let new_hash = hex::encode(Sha256::digest(hex::encode(bytes).as_bytes()));
+        let new_expires: sea_orm::entity::prelude::DateTimeWithTimeZone =
+            (chrono::Utc::now() + expiry).into();
+
+        let mut active: entities::refresh_token::ActiveModel = old_token.into();
+        active.hash = sea_orm::Set(new_hash);
+        active.expires = sea_orm::Set(new_expires);
 
         active
-            .update(db)
+            .update(&txn)
             .await
             .inspect_err(|e| debug!("Updating refresh token failed: {e}"))?;
 
+        txn.commit().await?;
         Ok(bytes)
     }
 
@@ -89,19 +96,17 @@ impl RefreshToken {
         db: &sea_orm::DatabaseConnection,
         raw: [u8; 32],
         user_id: i64,
+        now: sea_orm::entity::prelude::DateTimeWithTimeZone,
     ) -> Result<bool, error::Code> {
+        let hash = hex::encode(Sha256::digest(hex::encode(raw).as_bytes()));
+
         let token = entities::refresh_token::Entity::find()
+            .filter(entities::refresh_token::Column::Hash.eq(hash))
             .filter(entities::refresh_token::Column::UserId.eq(user_id))
+            .filter(entities::refresh_token::Column::Expires.gt(now))
             .one(db)
             .await?;
 
-        if token.is_none() {
-            return Ok(false);
-        }
-        let token = token.unwrap();
-
-        let hash = hex::encode(Sha256::digest(hex::encode(raw).as_bytes()));
-
-        Ok(hash == token.hash)
+        Ok(token.is_some())
     }
 }

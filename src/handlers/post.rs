@@ -147,7 +147,7 @@ struct RefreshReq {
     user_id: i64,
 }
 #[derive(Serialize)]
-struct RefreshResp {
+pub struct RefreshResp {
     token: String,
 }
 

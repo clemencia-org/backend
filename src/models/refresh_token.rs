@@ -43,7 +43,9 @@ impl RefreshToken {
             id: sea_orm::ActiveValue::NotSet,
             user_id: sea_orm::Set(user_id),
             hash: sea_orm::Set(hex::encode(Sha256::digest(hex::encode(bytes).as_bytes()))),
-            expires: sea_orm::Set((chrono::Utc::now() + chrono::TimeDelta::days(expiry.into())).into()),
+            expires: sea_orm::Set(
+                (chrono::Utc::now() + chrono::TimeDelta::days(expiry.into())).into(),
+            ),
             valid_time: sea_orm::Set(expiry),
         };
 
@@ -101,6 +103,41 @@ impl RefreshToken {
 
         txn.commit().await?;
         Ok(bytes)
+    }
+
+    pub async fn delete(
+        db: &sea_orm::DatabaseConnection,
+        raw: [u8; 32],
+        user_id: i64,
+        now: sea_orm::entity::prelude::DateTimeWithTimeZone,
+    ) -> Result<(), error::Code> {
+        let hash = hex::encode(Sha256::digest(hex::encode(raw).as_bytes()));
+
+        let token = entities::refresh_token::Entity::find()
+            .filter(entities::refresh_token::Column::Hash.eq(hash))
+            .filter(entities::refresh_token::Column::UserId.eq(user_id))
+            .filter(entities::refresh_token::Column::Expires.gt(now))
+            .one(db)
+            .await?;
+
+        let Some(token) = token else {
+            return Err(error::Code::InvalidRefreshToken);
+        };
+
+        let active = entities::refresh_token::ActiveModel {
+            id: sea_orm::Set(token.id),
+            user_id: sea_orm::Set(user_id),
+            hash: sea_orm::Set(token.hash),
+            expires: sea_orm::Set(token.expires),
+            valid_time: sea_orm::Set(token.valid_time),
+        };
+
+        active
+            .delete(db)
+            .await
+            .inspect_err(|e| debug!("Removing refresh token failed: {e}"))?;
+
+        Ok(())
     }
 
     pub async fn verify(

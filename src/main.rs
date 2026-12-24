@@ -55,16 +55,17 @@ async fn main() {
     let router = axum::Router::new()
         .route(
             "/api/auth/register",
-            axum::routing::post(handlers::post::register),
+            axum::routing::post(handlers::post::auth::register),
         )
         .route(
             "/api/auth/login",
-            axum::routing::post(handlers::post::login),
+            axum::routing::post(handlers::post::auth::login),
         )
         .route(
             "/api/auth/refresh",
-            axum::routing::post(handlers::post::refresh),
+            axum::routing::post(handlers::post::auth::refresh),
         )
+        .route("/api/logout", axum::routing::post(handlers::post::logout))
         .route("/api/user/{id}", axum::routing::get(handlers::get::user))
         .route("/api/me", axum::routing::get(handlers::get::me))
         .fallback(fallback)

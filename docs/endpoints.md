@@ -61,3 +61,9 @@ but requires a `Bearer` token which is provided by: `/api/auth/login`,
 This endpoint will attempt to find the user that holds the access token provided
 as the `Bearer` token which is provided by: `/api/auth/login`,
 `/api/auth/register`, and `/api/auth/refresh`.
+
+## `/api/logout` POST
+
+This endpoint does not expect a JSON body, only a bearer authorization as well
+as a refresh token cookie. It will delete a refresh cookie and make it invalid,
+so a user must login again in the next session.

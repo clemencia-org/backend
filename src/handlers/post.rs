@@ -1,6 +1,6 @@
 use crate::{
-    error,
-    models::user::{self, User},
+    auth_token, error,
+    models::{refresh_token::RefreshToken, user::User},
     state::State,
     validated,
 };
@@ -8,7 +8,13 @@ use axum::{
     extract,
     response::{IntoResponse, Response},
 };
+use axum_extra::extract::{
+    CookieJar,
+    cookie::{Cookie, SameSite},
+};
 use serde::{Deserialize, Serialize};
+
+const REFRESH_COOKIE: &str = "refresh_token";
 
 // /api/register
 #[derive(Deserialize)]
@@ -16,6 +22,7 @@ pub struct RegisterReq {
     username: String,
     email: String,
     password: String,
+    stay_signed_in: bool,
 }
 
 #[derive(Serialize)]
@@ -32,15 +39,20 @@ impl Into<Response> for RegisterResp {
 
 pub async fn register(
     extract::State(state): extract::State<State>,
+    jar: CookieJar,
     validated::Json(req): validated::Json<RegisterReq>,
 ) -> Response {
-    match try_register(state, req).await {
+    match try_register(state, jar, req).await {
         Ok(resp) => resp,
         Err(e) => e.into(),
     }
 }
 
-async fn try_register(state: State, req: RegisterReq) -> Result<Response, error::Code> {
+async fn try_register(
+    state: State,
+    jar: CookieJar,
+    req: RegisterReq,
+) -> Result<Response, error::Code> {
     let user = User::find_in_db(&state.db, req.username.clone()).await;
     if user.is_ok() {
         return Err(error::Code::UsernameAlreadyExists);
@@ -49,9 +61,30 @@ async fn try_register(state: State, req: RegisterReq) -> Result<Response, error:
     let user = User::new(req.username, req.email, req.password)?;
     let user = user.register_in_db(&state.db).await?;
 
-    let token = user::issue_token(&state.db, user.id).await?;
+    let token = auth_token::new(state.secret, user.id)?;
 
-    Ok(RegisterResp { user, token }.into())
+    let expiry = if req.stay_signed_in {
+        chrono::TimeDelta::days(30)
+    } else {
+        chrono::TimeDelta::hours(24)
+    };
+    let refresh_token = RefreshToken::new(&state.db, user.id, expiry).await?;
+
+    let cookie = Cookie::build((REFRESH_COOKIE, hex::encode(refresh_token)))
+        .http_only(true)
+        .same_site(SameSite::Strict)
+        .path("/api/refresh")
+        .max_age(if req.stay_signed_in {
+            time::Duration::days(30)
+        } else {
+            time::Duration::hours(24)
+        })
+        .build();
+
+    let jar = jar.add(cookie);
+    let resp: Response = RegisterResp { user, token }.into();
+
+    Ok((jar, resp).into_response())
 }
 
 // /api/login
@@ -59,11 +92,13 @@ async fn try_register(state: State, req: RegisterReq) -> Result<Response, error:
 pub struct LoginReq {
     username: String,
     password: String,
+    stay_signed_in: bool,
 }
 
 #[derive(Serialize)]
 struct LoginResp {
     user: User,
+    token: String,
 }
 
 impl Into<Response> for LoginResp {
@@ -74,20 +109,52 @@ impl Into<Response> for LoginResp {
 
 pub async fn login(
     extract::State(state): extract::State<State>,
+    jar: CookieJar,
     validated::Json(req): validated::Json<LoginReq>,
 ) -> Response {
-    match try_login(state, req).await {
+    match try_login(state, jar, req).await {
         Ok(resp) => resp,
         Err(e) => e.into(),
     }
 }
 
-async fn try_login(state: State, req: LoginReq) -> Result<Response, error::Code> {
+async fn try_login(state: State, jar: CookieJar, req: LoginReq) -> Result<Response, error::Code> {
     let user = User::find_in_db(&state.db, req.username).await?;
     let valid = user.verify_password(&state.db, req.password).await?;
     if !valid {
         return Err(error::Code::PasswordIncorrect);
     }
 
-    Ok(LoginResp { user }.into())
+    let token = auth_token::new(state.secret, user.id)?;
+
+    let Some(cookie) = jar.get(REFRESH_COOKIE) else {
+        return Err(error::Code::NoRefreshCookieProvided);
+    };
+    let Ok(old_raw): Result<[u8; 32], _> = hex::decode(cookie.value())?.as_slice().try_into()
+    else {
+        return Err(error::Code::CouldNotDecodeHex);
+    };
+
+    let expiry = if req.stay_signed_in {
+        chrono::TimeDelta::days(30)
+    } else {
+        chrono::TimeDelta::hours(24)
+    };
+    let refresh_token = RefreshToken::rotate(&state.db, user.id, expiry, old_raw).await?;
+
+    let cookie = Cookie::build((REFRESH_COOKIE, hex::encode(refresh_token)))
+        .http_only(true)
+        .same_site(SameSite::Strict)
+        .path("/api/refresh")
+        .max_age(if req.stay_signed_in {
+            time::Duration::days(30)
+        } else {
+            time::Duration::hours(24)
+        })
+        .build();
+
+    let jar = jar.add(cookie);
+    let resp: Response = LoginResp { user, token }.into();
+
+    Ok((jar, resp).into_response())
 }

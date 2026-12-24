@@ -15,12 +15,21 @@ pub enum Code {
     InvalidEndpoint,
     UsernameAlreadyExists,
     PasswordIncorrect,
+    NoRefreshCookieProvided,
+    InvalidRefreshToken,
+    CouldNotDecodeHex,
 }
 
 #[derive(Serialize)]
 pub struct Error {
     message: String,
     pub code: u8,
+}
+
+impl From<hex::FromHexError> for Code {
+    fn from(_: hex::FromHexError) -> Self {
+        Self::CouldNotDecodeHex
+    }
 }
 
 impl From<getrandom::Error> for Code {
@@ -60,9 +69,14 @@ impl Into<Response> for Code {
             | Self::FailedToHashPassword
             | Self::FailedToGetRandomNumber
             | Self::DB
-            | Self::UserNotFound => Error::to_response(StatusCode::INTERNAL_SERVER_ERROR, self),
+            | Self::UserNotFound
+            | Self::CouldNotDecodeHex => {
+                Error::to_response(StatusCode::INTERNAL_SERVER_ERROR, self)
+            }
             Self::UsernameAlreadyExists => Error::to_response(StatusCode::CONFLICT, self),
-            Self::PasswordIncorrect => Error::to_response(StatusCode::UNAUTHORIZED, self),
+            Self::PasswordIncorrect | Self::NoRefreshCookieProvided | Self::InvalidRefreshToken => {
+                Error::to_response(StatusCode::UNAUTHORIZED, self)
+            }
             Self::InvalidPayload | Self::InvalidEndpoint => {
                 Error::to_response(StatusCode::BAD_REQUEST, self)
             }

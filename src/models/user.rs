@@ -2,9 +2,7 @@ use crate::{entities, error};
 use argon2::{Argon2, PasswordHasher, PasswordVerifier};
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter};
 use serde::Serialize;
-use sha2::Digest;
 use tracing::debug;
-use uuid::Uuid;
 
 #[derive(Serialize)]
 pub struct User {
@@ -28,54 +26,11 @@ impl From<entities::user::Model> for User {
     }
 }
 
-#[derive(Serialize)]
-struct Claims {
-    pub sub: String,
-    pub jti: Uuid,
-    pub exp: usize,
-}
-
-fn hash_token(token: &str) -> String {
-    let mut hasher = sha2::Sha256::new();
-    hasher.update(token.as_bytes());
-    hex::encode(hasher.finalize())
-}
-
 fn hash_password(password: &str) -> Result<String, error::Code> {
     let salt = argon2::password_hash::try_generate_salt()?;
     Ok(Argon2::default()
         .hash_password_with_salt(password.as_bytes(), &salt)?
         .to_string())
-}
-
-pub async fn issue_token(db: &sea_orm::DatabaseConnection, id: i64) -> anyhow::Result<String> {
-    let jti = Uuid::new_v4();
-    let expires = chrono::Utc::now() + chrono::TimeDelta::minutes(120);
-
-    let claims = Claims {
-        sub: id.to_string(),
-        jti,
-        exp: expires.timestamp() as usize,
-    };
-
-    let secret = std::env::var("JWT_SECRET").expect("JWT_SECRET must be set");
-
-    let token = jsonwebtoken::encode(
-        &jsonwebtoken::Header::default(),
-        &claims,
-        &jsonwebtoken::EncodingKey::from_secret(secret.as_bytes())?,
-    )?;
-
-    let active = entities::auth_token::ActiveModel {
-        jti: sea_orm::Set(jti),
-        id: sea_orm::Set(id),
-        hash: sea_orm::Set(hash_token(&token)),
-        expires: sea_orm::Set(expires.into()),
-    };
-
-    active.insert(db).await?;
-
-    Ok(token)
 }
 
 impl User {

@@ -2,20 +2,21 @@ use sea_orm::entity::prelude::*;
 use serde::Serialize;
 
 #[derive(Clone, Debug, Eq, PartialEq, DeriveEntityModel, Serialize)]
-#[sea_orm(table_name = "auth_tokens")]
+#[sea_orm(table_name = "refresh_tokens")]
 pub struct Model {
-    #[sea_orm(primary_key, auto_increment = false)]
-    pub jti: Uuid,
+    #[sea_orm(primary_key)]
     pub id: i64,
-    pub expires: DateTimeWithTimeZone,
+    pub user_id: i64,
+    #[sea_orm(unique)]
     pub hash: String,
+    pub expires: DateTimeWithTimeZone,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
     #[sea_orm(
         belongs_to = "super::user::Entity",
-        from = "Column::Id",
+        from = "Column::UserId",
         to = "super::user::Column::Id",
         on_update = "NoAction",
         on_delete = "Cascade"

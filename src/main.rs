@@ -3,12 +3,14 @@ use dotenv::dotenv;
 use state::State;
 
 mod entities {
+    pub mod refresh_token;
     pub mod user;
-    pub mod auth_token;
 }
 mod models {
     pub mod user;
+    pub mod refresh_token;
 }
+mod auth_token;
 mod error;
 mod handlers;
 mod languages;
@@ -28,6 +30,8 @@ async fn main() {
     );
     opt.max_connections(1);
 
+    let secret = std::env::var("JWT_SECRET").expect("JWT_SECRET must be set");
+
     let db = sea_orm::Database::connect(opt)
         .await
         .expect("Failed to connect to database");
@@ -44,7 +48,7 @@ async fn main() {
         .parse()
         .unwrap();
 
-    let state = State { db };
+    let state = State { db, secret };
     let router = axum::Router::new()
         .route(
             "/api/register",

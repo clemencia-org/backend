@@ -19,7 +19,8 @@ postgres://username:password@localhost:port/database
 
 You can create a database using `psql`. Create a user and a database:
 ```bash
-psql
+psql -c "CREATE USER username WITH PASSWORD 'password';" # Create user
+psql -c "CREATE DATABASE database OWNER username;"       # Create database
 ```
 
 ### 2) Initializing the database
@@ -31,7 +32,7 @@ set -a
 source .env
 set +a
 
-sqlx migrate run
+sea-orm-cli migrate up
 ```
 
 ### 3) Running the server

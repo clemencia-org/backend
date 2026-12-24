@@ -1,4 +1,4 @@
-# Clemencia's back-end's API's endpoints
+# API endpoints
 
 This document lists every endpoint this back-end accepts, its functionality,
 and a description for its required JSON payload.

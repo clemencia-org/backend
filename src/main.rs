@@ -2,12 +2,17 @@ use axum::response::IntoResponse;
 use dotenv::dotenv;
 use state::State;
 
-mod entities;
+mod entities {
+    pub mod user;
+    pub mod auth_token;
+}
+mod models {
+    pub mod user;
+}
 mod error;
 mod handlers;
 mod languages;
 mod state;
-mod user;
 mod validated;
 
 static DEFAULT_PORT: &str = "8080";

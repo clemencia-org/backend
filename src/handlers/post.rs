@@ -1,7 +1,7 @@
 use crate::{
     error,
+    models::user::{self, User},
     state::State,
-    user::{self, User},
     validated,
 };
 use axum::{

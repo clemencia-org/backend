@@ -1,4 +1,4 @@
-# Clemencia's back-end's API
+# API
 
 The format for any request description will be as follows:
 

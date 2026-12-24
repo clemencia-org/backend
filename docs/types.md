@@ -1,4 +1,4 @@
-# Clemencia's back-end's API's types
+# API types
 
 This document lists every type this back-end uses.
 

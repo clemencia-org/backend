@@ -1,0 +1,18 @@
+# Error codes
+
+This file documents the various error codes returned by an unsuccessful server
+operation.
+
+---
+
+| Code | Name | Description |
+| :---: | :---: | :--- |
+| 0 | `Unknown` | A general or unknown error. |
+| 1 | `FailedToHashPassword` | Hashing a password before storing it failed. |
+| 2 | `FailedToGetRandomNumber` | Reading a random number from the system RNG failed. |
+| 3 | `UserNotFound` | The requested username does not have an associated user stored. |
+| 4 | `DB` | A database error occurred. |
+| 5 | `InvalidPayload` | The provided JSON body is incorrect for the requested endpoint. |
+| 6 | `InvalidEndpoint` | The requested endpoint is not handled by the server. |
+| 7 | `UsernameAlreadyExists` | A user with the provided username already exists and a new one cannot be created. |
+| 8 | `PasswordIncorrect` | The provided password is incorrect. |

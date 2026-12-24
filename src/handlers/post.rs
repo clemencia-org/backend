@@ -143,11 +143,12 @@ async fn try_login(state: State, jar: CookieJar, req: LoginReq) -> Result<Respon
 
 // /api/refresh
 #[derive(Deserialize)]
-struct RefreshReq {
+pub struct RefreshReq {
     user_id: i64,
 }
+
 #[derive(Serialize)]
-pub struct RefreshResp {
+struct RefreshResp {
     token: String,
 }
 

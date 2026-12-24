@@ -62,7 +62,7 @@ impl RefreshToken {
         user_id: i64,
         expiry: RotateExpiry,
         old: [u8; 32],
-    ) -> Result<[u8; 32], error::Code> {
+    ) -> Result<([u8; 32], i32), error::Code> {
         let old_hash = hex::encode(Sha256::digest(hex::encode(old).as_bytes()));
         let now: sea_orm::entity::prelude::DateTimeWithTimeZone = chrono::Utc::now().into();
 
@@ -102,7 +102,7 @@ impl RefreshToken {
             .inspect_err(|e| debug!("Updating refresh token failed: {e}"))?;
 
         txn.commit().await?;
-        Ok(bytes)
+        Ok((bytes, expiry))
     }
 
     pub async fn delete(

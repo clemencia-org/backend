@@ -21,6 +21,14 @@ use axum_extra::{
 use serde::{Deserialize, Serialize};
 
 const REFRESH_COOKIE: &str = "refresh_token";
+fn build_refresh_cookie<'a>(refresh_token: [u8; 32], days: i32) -> Cookie<'a> {
+    Cookie::build((REFRESH_COOKIE, hex::encode(refresh_token)))
+        .http_only(true)
+        .same_site(SameSite::Strict)
+        .path("/api/auth")
+        .max_age(time::Duration::days(days.into()))
+        .build()
+}
 
 // /api/auth/register
 #[derive(Deserialize)]
@@ -70,12 +78,7 @@ async fn try_register(
 
     let refresh_token = RefreshToken::new(&state.db, user.id, 24).await?;
 
-    let cookie = Cookie::build((REFRESH_COOKIE, hex::encode(refresh_token)))
-        .http_only(true)
-        .same_site(SameSite::Strict)
-        .path("/api/refresh")
-        .max_age(time::Duration::hours(24))
-        .build();
+    let cookie = build_refresh_cookie(refresh_token, 1);
 
     let jar = jar.add(cookie);
     let resp: Response = RegisterResp { user, token }.into();
@@ -127,16 +130,7 @@ async fn try_login(state: State, jar: CookieJar, req: LoginReq) -> Result<Respon
 
     let refresh_token = RefreshToken::new(&state.db, user.id, days).await?;
 
-    let cookie = Cookie::build((REFRESH_COOKIE, hex::encode(refresh_token)))
-        .http_only(true)
-        .same_site(SameSite::Strict)
-        .path("/api/refresh")
-        .max_age(if req.stay_signed_in {
-            time::Duration::days(30)
-        } else {
-            time::Duration::hours(24)
-        })
-        .build();
+    let cookie = build_refresh_cookie(refresh_token, days);
 
     let jar = jar.add(cookie);
     let resp: Response = LoginResp { user, token }.into();
@@ -186,7 +180,7 @@ async fn try_refresh(
         return Err(error::Code::CouldNotDecodeHex);
     };
 
-    let refresh_token = RefreshToken::rotate(
+    let (refresh_token, days) = RefreshToken::rotate(
         &state.db,
         req.user_id,
         refresh_token::RotateExpiry::Auto,
@@ -194,12 +188,7 @@ async fn try_refresh(
     )
     .await?;
 
-    let cookie = Cookie::build((REFRESH_COOKIE, hex::encode(refresh_token)))
-        .http_only(true)
-        .same_site(SameSite::Strict)
-        .path("/api/refresh")
-        .max_age(time::Duration::hours(24))
-        .build();
+    let cookie = build_refresh_cookie(refresh_token, days);
 
     let jar = jar.add(cookie);
     let resp: Response = RefreshResp {

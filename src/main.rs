@@ -65,7 +65,10 @@ async fn main() {
             "/api/auth/refresh",
             axum::routing::post(handlers::post::auth::refresh),
         )
-        .route("/api/logout", axum::routing::post(handlers::post::logout))
+        .route(
+            "/api/logout",
+            axum::routing::post(handlers::post::auth::logout),
+        )
         .route("/api/user/{id}", axum::routing::get(handlers::get::user))
         .route("/api/me", axum::routing::get(handlers::get::me))
         .fallback(fallback)

@@ -11,13 +11,16 @@ use axum::{
     extract,
     response::{IntoResponse, Response},
 };
-use axum_extra::extract::{
-    CookieJar,
-    cookie::{Cookie, SameSite},
+use axum_extra::{
+    extract::{
+        CookieJar,
+        cookie::{Cookie, SameSite},
+    },
+    headers,
 };
 use serde::{Deserialize, Serialize};
 
-pub const REFRESH_COOKIE: &str = "refresh_token";
+const REFRESH_COOKIE: &str = "refresh_token";
 
 // /api/auth/register
 #[derive(Deserialize)]
@@ -205,4 +208,39 @@ async fn try_refresh(
     .into();
 
     Ok((jar, resp).into_response())
+}
+
+// /api/auth/logout
+pub async fn logout(
+    extract::State(state): extract::State<State>,
+    axum_extra::TypedHeader(auth): axum_extra::TypedHeader<
+        headers::Authorization<headers::authorization::Bearer>,
+    >,
+    jar: CookieJar,
+) -> Response {
+    match try_logout(state, auth, jar).await {
+        Ok(resp) => resp,
+        Err(e) => e.into(),
+    }
+}
+
+async fn try_logout(
+    state: State,
+    auth: headers::Authorization<headers::authorization::Bearer>,
+    jar: CookieJar,
+) -> Result<Response, error::Code> {
+    let token = auth.token();
+    let id = auth_token::get_user_id(state.secret, token)?;
+
+    let Some(cookie) = jar.get(REFRESH_COOKIE) else {
+        return Err(error::Code::NoRefreshCookieProvided);
+    };
+
+    let Ok(raw): Result<[u8; 32], _> = hex::decode(cookie.value())?.as_slice().try_into() else {
+        return Err(error::Code::CouldNotDecodeHex);
+    };
+
+    RefreshToken::delete(&state.db, raw, id, chrono::Utc::now().into()).await?;
+
+    Ok(axum::http::StatusCode::OK.into_response())
 }

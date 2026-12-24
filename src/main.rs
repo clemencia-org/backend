@@ -7,12 +7,15 @@ mod entities {
     pub mod user;
 }
 mod models {
-    pub mod user;
     pub mod refresh_token;
+    pub mod user;
 }
 mod auth_token;
 mod error;
-mod handlers;
+mod handlers {
+    pub mod get;
+    pub mod post;
+}
 mod languages;
 mod state;
 mod validated;
@@ -56,6 +59,7 @@ async fn main() {
         )
         .route("/api/login", axum::routing::post(handlers::post::login))
         .route("/api/refresh", axum::routing::post(handlers::post::refresh))
+        .route("/api/user/{id}", axum::routing::post(handlers::get::user))
         .fallback(fallback)
         .with_state(state);
 

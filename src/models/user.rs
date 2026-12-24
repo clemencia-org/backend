@@ -1,5 +1,6 @@
 use crate::{entities, error};
 use argon2::{Argon2, PasswordHasher, PasswordVerifier};
+use axum::response::IntoResponse;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter};
 use serde::Serialize;
 use tracing::debug;
@@ -60,6 +61,12 @@ fn hash_password(password: &str) -> Result<String, error::Code> {
         .to_string())
 }
 
+impl Into<axum::response::Response> for User {
+    fn into(self) -> axum::response::Response {
+        (axum::http::StatusCode::OK, axum::Json(self)).into_response()
+    }
+}
+
 impl User {
     pub fn new(username: String, email: String, password: String) -> Result<Self, error::Code> {
         Ok(User {
@@ -74,6 +81,24 @@ impl User {
             role: Role::Member,
             courses: Vec::new(),
         })
+    }
+
+    pub async fn find_by_id(
+        db: &sea_orm::DatabaseConnection,
+        id: i64,
+    ) -> Result<Self, error::Code> {
+        debug!("Attempting to find user with id: {id}");
+
+        let user = entities::user::Entity::find()
+            .filter(entities::user::Column::Id.eq(id))
+            .one(db)
+            .await
+            .inspect_err(|e| debug!("Could not find user with id {id}: {e}"))?;
+
+        match user {
+            Some(model) => Ok(model.into()),
+            None => Err(error::Code::UserNotFound),
+        }
     }
 
     pub async fn find_in_db(

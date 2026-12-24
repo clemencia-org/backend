@@ -19,6 +19,7 @@ pub enum Code {
     NoRefreshCookieProvided,
     InvalidRefreshToken,
     CouldNotDecodeHex,
+    InvalidAccessToken,
 }
 
 #[derive(Serialize)]
@@ -75,9 +76,10 @@ impl Into<Response> for Code {
                 Error::to_response(StatusCode::INTERNAL_SERVER_ERROR, self)
             }
             Self::UsernameAlreadyExists => Error::to_response(StatusCode::CONFLICT, self),
-            Self::PasswordIncorrect | Self::NoRefreshCookieProvided | Self::InvalidRefreshToken => {
-                Error::to_response(StatusCode::UNAUTHORIZED, self)
-            }
+            Self::PasswordIncorrect
+            | Self::NoRefreshCookieProvided
+            | Self::InvalidRefreshToken
+            | Self::InvalidAccessToken => Error::to_response(StatusCode::UNAUTHORIZED, self),
             Self::InvalidPayload | Self::InvalidEndpoint => {
                 Error::to_response(StatusCode::BAD_REQUEST, self)
             }
@@ -108,6 +110,7 @@ impl Display for Code {
                 Self::NoRefreshCookieProvided => "No refresh cookie provided",
                 Self::InvalidRefreshToken => "Invalid refresh token",
                 Self::CouldNotDecodeHex => "Could not decode hex",
+                Self::InvalidAccessToken => "Invalid access token",
                 _ => "Unknown",
             }
         )

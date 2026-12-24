@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use tracing::debug;
 use uuid::Uuid;
 
 #[derive(Serialize, Deserialize)]
@@ -28,12 +29,27 @@ pub fn new(secret: String, user_id: i64) -> anyhow::Result<String> {
 }
 
 pub fn verify(secret: String, token: String, user_id: i64) -> anyhow::Result<bool> {
+    debug!("verifying token: {token}");
+
     let data = jsonwebtoken::decode::<Claims>(
         token.as_str(),
         &jsonwebtoken::DecodingKey::from_secret(secret.as_bytes())?,
         &jsonwebtoken::Validation::default(),
-    )?;
+    )
+    .inspect_err(|e| debug!("Failed to decode token: {e}"))?;
 
-    Ok(data.claims.sub == user_id.to_string()
-        && data.claims.exp < chrono::Utc::now().timestamp() as usize)
+    debug!("token user id: {}, actual id: {user_id}", data.claims.sub);
+
+    debug!(
+        "token expiration time: {}, current time: {}",
+        data.claims.exp,
+        chrono::Utc::now().timestamp()
+    );
+
+    let result = data.claims.sub == user_id.to_string()
+        && data.claims.exp > chrono::Utc::now().timestamp() as usize;
+
+    debug!(?result);
+
+    Ok(result)
 }

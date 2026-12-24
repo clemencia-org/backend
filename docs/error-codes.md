@@ -19,3 +19,4 @@ operation.
 | 9 | `NoRefreshCookieProvided` | A refresh cookie was not provided with the request. |
 | 10 | `InvalidRefreshToken` | The provided refresh token is expired, never existed, or incorrect for the requested user. |
 | 11 | `CouldNotDecodeHex` | The provided refresh token's hex could not be decoded. |
+| 12 | `InvalidAccessToken` | The provided access token is expired, never existed, or was created for a different user. |

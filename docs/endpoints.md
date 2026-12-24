@@ -49,3 +49,9 @@ This endpoint will refresh a user's access token and return the new one.
 The API will respond back with a `token` string that represents the new access
 token. If a refresh token cookie is not provided by the browser, then this
 operation will fail.
+
+## `/api/user/{id}` GET
+
+This endpoint will attempt to get the user with ID `id`. It expects no JSON body
+but requires a `Bearer` token which is provided by: `/api/login`,
+`/api/register`, and `/api/refresh` as an access token.

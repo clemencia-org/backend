@@ -3,6 +3,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use serde::Serialize;
+use std::fmt::{self, Display};
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Hash)]
 pub enum Code {
@@ -90,14 +91,35 @@ impl IntoResponse for Code {
     }
 }
 
+impl Display for Code {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{}",
+            match self {
+                Self::FailedToHashPassword => "Failed to hash password",
+                Self::FailedToGetRandomNumber => "Failed to get random number",
+                Self::UserNotFound => "User not found",
+                Self::DB => "Database error",
+                Self::InvalidPayload => "Invalid payload",
+                Self::InvalidEndpoint => "Invalid endpoint",
+                Self::UsernameAlreadyExists => "Username already exists",
+                Self::PasswordIncorrect => "Password incorrect",
+                Self::NoRefreshCookieProvided => "No refresh cookie provided",
+                Self::InvalidRefreshToken => "Invalid refresh token",
+                Self::CouldNotDecodeHex => "Could not decode hex",
+                _ => "Unknown",
+            }
+        )
+    }
+}
+
 impl Error {
     pub fn to_response(status: axum::http::StatusCode, code: Code) -> Response {
         (
             status,
             axum::Json(Error {
-                message: format!("{status} {}", status.canonical_reason().unwrap_or(""))
-                    .trim()
-                    .to_string(),
+                message: format!("{status}: {code}"),
                 code: code as u8,
             }),
         )

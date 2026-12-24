@@ -1,3 +1,5 @@
+use std::fmt;
+
 use crate::{
     auth_token, error,
     models::{refresh_token::RefreshToken, user::User},
@@ -13,6 +15,7 @@ use axum_extra::extract::{
     cookie::{Cookie, SameSite},
 };
 use serde::{Deserialize, Serialize};
+use tracing::debug;
 
 const REFRESH_COOKIE: &str = "refresh_token";
 
@@ -58,7 +61,10 @@ async fn try_register(
     }
 
     let user = User::new(req.username, req.email, req.password)?;
+
+    debug!("About to insert user in DB");
     let user = user.register_in_db(&state.db).await?;
+    debug!("Successfully inserted user into DB");
 
     let token = auth_token::new(state.secret, user.id)?;
 
@@ -78,7 +84,7 @@ async fn try_register(
 }
 
 // /api/login
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 pub struct LoginReq {
     username: String,
     password: String,
@@ -102,6 +108,10 @@ pub async fn login(
     jar: CookieJar,
     validated::Json(req): validated::Json<LoginReq>,
 ) -> Response {
+    debug!(
+        "got login request: {}",
+        serde_json::to_string(&req).unwrap()
+    );
     match try_login(state, jar, req).await {
         Ok(resp) => resp,
         Err(e) => e.into(),

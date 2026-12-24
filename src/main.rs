@@ -55,6 +55,7 @@ async fn main() {
             axum::routing::post(handlers::post::register),
         )
         .route("/api/login", axum::routing::post(handlers::post::login))
+        .route("/api/refresh", axum::routing::post(handlers::post::refresh))
         .fallback(fallback)
         .with_state(state);
 

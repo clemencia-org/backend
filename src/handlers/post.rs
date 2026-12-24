@@ -150,3 +150,68 @@ async fn try_login(state: State, jar: CookieJar, req: LoginReq) -> Result<Respon
 
     Ok((jar, resp).into_response())
 }
+
+// /api/refresh
+#[derive(Deserialize)]
+struct RefreshReq {
+    user_id: i64,
+}
+#[derive(Serialize)]
+struct RefreshResp {
+    token: String,
+}
+
+impl Into<Response> for RefreshResp {
+    fn into(self) -> Response {
+        (axum::http::StatusCode::OK, axum::Json(self)).into_response()
+    }
+}
+
+pub async fn refresh(
+    extract::State(state): extract::State<State>,
+    jar: CookieJar,
+    validated::Json(req): validated::Json<RefreshReq>,
+) -> Response {
+    match try_refresh(state, jar, req).await {
+        Ok(resp) => resp,
+        Err(e) => e.into(),
+    }
+}
+
+async fn try_refresh(
+    state: State,
+    jar: CookieJar,
+    req: RefreshReq,
+) -> Result<Response, error::Code> {
+    let Some(cookie) = jar.get(REFRESH_COOKIE) else {
+        return Err(error::Code::NoRefreshCookieProvided);
+    };
+
+    let Ok(old_raw): Result<[u8; 32], _> = hex::decode(cookie.value())?.as_slice().try_into()
+    else {
+        return Err(error::Code::CouldNotDecodeHex);
+    };
+
+    let refresh_token = RefreshToken::rotate(
+        &state.db,
+        req.user_id,
+        chrono::TimeDelta::hours(24),
+        old_raw,
+    )
+    .await?;
+
+    let cookie = Cookie::build((REFRESH_COOKIE, hex::encode(refresh_token)))
+        .http_only(true)
+        .same_site(SameSite::Strict)
+        .path("/api/refresh")
+        .max_age(time::Duration::hours(24))
+        .build();
+
+    let jar = jar.add(cookie);
+    let resp: Response = RefreshResp {
+        token: auth_token::new(state.secret, req.user_id)?,
+    }
+    .into();
+
+    Ok((jar, resp).into_response())
+}

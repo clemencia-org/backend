@@ -127,20 +127,12 @@ async fn try_login(state: State, jar: CookieJar, req: LoginReq) -> Result<Respon
 
     let token = auth_token::new(state.secret, user.id)?;
 
-    let Some(cookie) = jar.get(REFRESH_COOKIE) else {
-        return Err(error::Code::NoRefreshCookieProvided);
-    };
-    let Ok(old_raw): Result<[u8; 32], _> = hex::decode(cookie.value())?.as_slice().try_into()
-    else {
-        return Err(error::Code::CouldNotDecodeHex);
-    };
-
     let expiry = if req.stay_signed_in {
         chrono::TimeDelta::days(30)
     } else {
         chrono::TimeDelta::hours(24)
     };
-    let refresh_token = RefreshToken::rotate(&state.db, user.id, expiry, old_raw).await?;
+    let refresh_token = RefreshToken::new(&state.db, user.id, expiry).await?;
 
     let cookie = Cookie::build((REFRESH_COOKIE, hex::encode(refresh_token)))
         .http_only(true)

@@ -5,7 +5,7 @@ and a description for its required JSON payload.
 
 For a list of types the back-end uses, see [the types doc](./types.md).
 
-## `/api/register` POST
+## `/api/auth/register` POST
 
 This endpoint will register a new user with the provided information.
 
@@ -23,7 +23,7 @@ The API will respond back as follows if no errors occur:
 
 This operation provides a refresh token cookie to the browser.
 
-## `/api/login` POST
+## `/api/auth/login` POST
 
 This endpoint will verify a user's password and return their data if it is
 correct.
@@ -38,7 +38,7 @@ The API will respond back with a `User` payload if successful.
 
 This operation provides a refresh token cookie to the browser.
 
-## `/api/refresh` POST
+## `/api/auth/refresh` POST
 
 This endpoint will refresh a user's access token and return the new one.
 
@@ -53,5 +53,11 @@ operation will fail.
 ## `/api/user/{id}` GET
 
 This endpoint will attempt to get the user with ID `id`. It expects no JSON body
-but requires a `Bearer` token which is provided by: `/api/login`,
-`/api/register`, and `/api/refresh` as an access token.
+but requires a `Bearer` token which is provided by: `/api/auth/login`,
+`/api/auth/register`, and `/api/auth/refresh` as an access token.
+
+## `/api/me` GET
+
+This endpoint will attempt to find the user that holds the access token provided
+as the `Bearer` token which is provided by: `/api/auth/login`,
+`/api/auth/register`, and `/api/auth/refresh`.

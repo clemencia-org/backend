@@ -31,3 +31,28 @@ async fn try_user(
 
     Ok(User::find_by_id(&state.db, id).await?.into())
 }
+
+// /api/me
+pub async fn me(
+    extract::State(state): extract::State<State>,
+    axum_extra::TypedHeader(auth): axum_extra::TypedHeader<
+        headers::Authorization<headers::authorization::Bearer>,
+    >,
+) -> Response {
+    match try_me(state, auth).await {
+        Ok(resp) => resp,
+        Err(e) => e.into(),
+    }
+}
+
+async fn try_me(
+    state: State,
+    auth: headers::Authorization<headers::authorization::Bearer>,
+) -> Result<Response, error::Code> {
+    let token = auth.token();
+    Ok(
+        User::find_by_id(&state.db, auth_token::get_user_id(state.secret, token)?)
+            .await?
+            .into(),
+    )
+}

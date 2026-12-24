@@ -54,12 +54,19 @@ async fn main() {
     let state = State { db, secret };
     let router = axum::Router::new()
         .route(
-            "/api/register",
+            "/api/auth/register",
             axum::routing::post(handlers::post::register),
         )
-        .route("/api/login", axum::routing::post(handlers::post::login))
-        .route("/api/refresh", axum::routing::post(handlers::post::refresh))
-        .route("/api/user/{id}", axum::routing::post(handlers::get::user))
+        .route(
+            "/api/auth/login",
+            axum::routing::post(handlers::post::login),
+        )
+        .route(
+            "/api/auth/refresh",
+            axum::routing::post(handlers::post::refresh),
+        )
+        .route("/api/user/{id}", axum::routing::get(handlers::get::user))
+        .route("/api/me", axum::routing::get(handlers::get::me))
         .fallback(fallback)
         .with_state(state);
 

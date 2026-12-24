@@ -53,3 +53,17 @@ pub fn verify(secret: String, token: String, user_id: i64) -> anyhow::Result<boo
 
     Ok(result)
 }
+
+pub fn get_user_id(secret: String, token: &str) -> anyhow::Result<i64> {
+    debug!("Getting user of: {token}");
+
+    let data = jsonwebtoken::decode::<Claims>(
+        token,
+        &jsonwebtoken::DecodingKey::from_secret(secret.as_bytes())?,
+        &jsonwebtoken::Validation::default(),
+    )?;
+
+    debug!("Got id {}", data.claims.sub);
+
+    Ok(data.claims.sub.parse()?)
+}

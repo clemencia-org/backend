@@ -22,7 +22,6 @@ pub struct RegisterReq {
     username: String,
     email: String,
     password: String,
-    stay_signed_in: bool,
 }
 
 #[derive(Serialize)]
@@ -63,22 +62,13 @@ async fn try_register(
 
     let token = auth_token::new(state.secret, user.id)?;
 
-    let expiry = if req.stay_signed_in {
-        chrono::TimeDelta::days(30)
-    } else {
-        chrono::TimeDelta::hours(24)
-    };
-    let refresh_token = RefreshToken::new(&state.db, user.id, expiry).await?;
+    let refresh_token = RefreshToken::new(&state.db, user.id, chrono::TimeDelta::hours(24)).await?;
 
     let cookie = Cookie::build((REFRESH_COOKIE, hex::encode(refresh_token)))
         .http_only(true)
         .same_site(SameSite::Strict)
         .path("/api/refresh")
-        .max_age(if req.stay_signed_in {
-            time::Duration::days(30)
-        } else {
-            time::Duration::hours(24)
-        })
+        .max_age(time::Duration::hours(24))
         .build();
 
     let jar = jar.add(cookie);

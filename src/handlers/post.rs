@@ -1,8 +1,9 @@
-use std::fmt;
-
 use crate::{
     auth_token, error,
-    models::{refresh_token::RefreshToken, user::User},
+    models::{
+        refresh_token::{self, RefreshToken},
+        user::User,
+    },
     state::State,
     validated,
 };
@@ -68,7 +69,7 @@ async fn try_register(
 
     let token = auth_token::new(state.secret, user.id)?;
 
-    let refresh_token = RefreshToken::new(&state.db, user.id, chrono::TimeDelta::hours(24)).await?;
+    let refresh_token = RefreshToken::new(&state.db, user.id, 24).await?;
 
     let cookie = Cookie::build((REFRESH_COOKIE, hex::encode(refresh_token)))
         .http_only(true)
@@ -127,12 +128,9 @@ async fn try_login(state: State, jar: CookieJar, req: LoginReq) -> Result<Respon
 
     let token = auth_token::new(state.secret, user.id)?;
 
-    let expiry = if req.stay_signed_in {
-        chrono::TimeDelta::days(30)
-    } else {
-        chrono::TimeDelta::hours(24)
-    };
-    let refresh_token = RefreshToken::new(&state.db, user.id, expiry).await?;
+    let days = if req.stay_signed_in { 30 } else { 1 };
+
+    let refresh_token = RefreshToken::new(&state.db, user.id, days).await?;
 
     let cookie = Cookie::build((REFRESH_COOKIE, hex::encode(refresh_token)))
         .http_only(true)
@@ -196,7 +194,7 @@ async fn try_refresh(
     let refresh_token = RefreshToken::rotate(
         &state.db,
         req.user_id,
-        chrono::TimeDelta::hours(24),
+        refresh_token::RotateExpiry::Auto,
         old_raw,
     )
     .await?;

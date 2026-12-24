@@ -10,6 +10,7 @@ pub struct Model {
     #[sea_orm(unique)]
     pub hash: String,
     pub expires: DateTimeWithTimeZone,
+    pub valid_time: i32,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

@@ -10,6 +10,12 @@ pub struct RefreshToken {
     pub user_id: i64,
     pub hash: String,
     pub expires: chrono::DateTime<chrono::Utc>,
+    pub valid_time: i32,
+}
+
+pub enum RotateExpiry {
+    Auto,
+    Days(i32),
 }
 
 impl From<entities::refresh_token::Model> for RefreshToken {
@@ -19,18 +25,17 @@ impl From<entities::refresh_token::Model> for RefreshToken {
             user_id: token.user_id,
             hash: token.hash,
             expires: token.expires.into(),
+            valid_time: token.valid_time,
         }
     }
 }
-
-pub type RawToken = [u8; 32];
 
 impl RefreshToken {
     pub async fn new(
         db: &sea_orm::DatabaseConnection,
         user_id: i64,
-        expiry: chrono::TimeDelta,
-    ) -> Result<RawToken, error::Code> {
+        expiry: i32,
+    ) -> Result<[u8; 32], error::Code> {
         let mut bytes = [0u8; 32];
         getrandom::fill(&mut bytes)?;
 
@@ -38,7 +43,8 @@ impl RefreshToken {
             id: sea_orm::ActiveValue::NotSet,
             user_id: sea_orm::Set(user_id),
             hash: sea_orm::Set(hex::encode(Sha256::digest(hex::encode(bytes).as_bytes()))),
-            expires: sea_orm::Set((chrono::Utc::now() + expiry).into()),
+            expires: sea_orm::Set((chrono::Utc::now() + chrono::TimeDelta::days(expiry.into())).into()),
+            valid_time: sea_orm::Set(expiry),
         };
 
         active
@@ -52,9 +58,9 @@ impl RefreshToken {
     pub async fn rotate(
         db: &sea_orm::DatabaseConnection,
         user_id: i64,
-        expiry: chrono::TimeDelta,
-        old: RawToken,
-    ) -> Result<RawToken, error::Code> {
+        expiry: RotateExpiry,
+        old: [u8; 32],
+    ) -> Result<[u8; 32], error::Code> {
         let old_hash = hex::encode(Sha256::digest(hex::encode(old).as_bytes()));
         let now: sea_orm::entity::prelude::DateTimeWithTimeZone = chrono::Utc::now().into();
 
@@ -72,12 +78,17 @@ impl RefreshToken {
             return Err(error::Code::InvalidRefreshToken);
         }
 
+        let expiry = match expiry {
+            RotateExpiry::Auto => old_token.valid_time,
+            RotateExpiry::Days(n) => n,
+        };
+
         let mut bytes = [0u8; 32];
         getrandom::fill(&mut bytes)?;
 
         let new_hash = hex::encode(Sha256::digest(hex::encode(bytes).as_bytes()));
         let new_expires: sea_orm::entity::prelude::DateTimeWithTimeZone =
-            (chrono::Utc::now() + expiry).into();
+            (chrono::Utc::now() + chrono::TimeDelta::days(expiry.into())).into();
 
         let mut active: entities::refresh_token::ActiveModel = old_token.into();
         active.hash = sea_orm::Set(new_hash);

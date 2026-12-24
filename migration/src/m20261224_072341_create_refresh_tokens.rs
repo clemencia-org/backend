@@ -39,6 +39,11 @@ impl MigrationTrait for Migration {
                             .timestamp_with_time_zone()
                             .not_null(),
                     )
+                    .col(
+                        ColumnDef::new(RefreshTokens::ValidTime)
+                            .integer()
+                            .not_null(),
+                    )
                     .foreign_key(
                         ForeignKey::create()
                             .from(RefreshTokens::Table, RefreshTokens::UserId)
@@ -64,6 +69,7 @@ enum RefreshTokens {
     UserId,
     Hash,
     Expires,
+    ValidTime,
 }
 
 #[derive(DeriveIden)]

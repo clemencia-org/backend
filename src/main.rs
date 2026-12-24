@@ -66,7 +66,7 @@ async fn main() {
             axum::routing::post(handlers::post::auth::refresh),
         )
         .route(
-            "/api/logout",
+            "/api/auth/logout",
             axum::routing::post(handlers::post::auth::logout),
         )
         .route("/api/user/{id}", axum::routing::get(handlers::get::user))

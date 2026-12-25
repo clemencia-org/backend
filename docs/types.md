@@ -16,3 +16,31 @@ This type is a description of a user's data.
 | `email` | `string` | The e-mail of the user. |
 | `role` | `number` | One of: 0 (member), 1 (premium), 2 (admin). This decides the user's permissions. |
 | `courses` | `string[]` | A list of the slugs of the courses the user has registered in. |
+
+## `Course`
+
+This type is a description of a course.
+
+| Field | Type | Description |
+| :---: | :---: | :--- |
+| `id` | `number` | The ID of the course. |
+| `slug` | `string` | The slug of the course. |
+| `from` | `Language` | The language in which the course is being learned in. |
+| `to` | `Language` | The language the course teaches. |
+
+## `Language`
+
+This type is an alias for `number`, it is an enumeration, an integer ID of a
+language.
+
+| Enumeration | ID |
+| :---: | :---: |
+| English | 0 |
+| Spanish | 1 |
+| Arabic | 2 |
+| French | 3 |
+| German | 4 |
+| Italian | 5 |
+| Portuguese | 6 |
+| Chinese | 7 |
+| Japanese | 8 |

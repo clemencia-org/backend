@@ -8,6 +8,13 @@ use tracing::debug;
 pub enum Language {
     English,
     Spanish,
+    Arabic,
+    French,
+    German,
+    Italian,
+    Portuguese,
+    Chinese,
+    Japanese,
 }
 
 #[derive(Serialize)]

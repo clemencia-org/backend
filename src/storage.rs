@@ -34,19 +34,20 @@ pub fn init() -> PathBuf {
     storage
 }
 
-pub fn write(
+pub fn write<S: std::string::ToString>(
     media: MediaType,
     storage: &Path,
     course: i64,
     item: i64,
     content: Vec<u8>,
-    ext: &str,
+    ext: S,
 ) -> Result<String, error::Code> {
     let id = Uuid::now_v7();
 
     let key = format!(
-        "{}/{course}/{item}/{id}.{ext}",
-        media.to_string().to_lowercase()
+        "{}/{course}/{item}/{id}.{}",
+        media.to_string().to_lowercase(),
+        ext.to_string()
     );
     let path = storage.join(Path::new(&key));
     let Some(img_parent) = path.parent() else {
@@ -58,14 +59,22 @@ pub fn write(
     let tmp_path = img_parent.join(format!(".tmp-{}", Uuid::now_v7()));
 
     let file = fs::File::create(&tmp_path)?;
+
     let mut writer = io::BufWriter::new(file);
     writer.write_all(&content)?;
     writer.flush()?;
     writer.get_ref().sync_all()?;
     drop(writer);
+
     fs::rename(&tmp_path, path)?;
 
     Ok(key)
 }
 
-pub fn read(media: MediaType, storage: &Path, key: String) -> Result<Vec<u8>, error::Code> {}
+pub fn read(storage: &Path, key: String) -> Result<Vec<u8>, error::Code> {
+    let path = storage.join(Path::new(&key));
+
+    let file = fs::File::open(path);
+
+    let reader = io::BufReader::new(file);
+}

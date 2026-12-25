@@ -72,9 +72,5 @@ pub fn write<S: std::string::ToString>(
 }
 
 pub fn read(storage: &Path, key: String) -> Result<Vec<u8>, error::Code> {
-    let path = storage.join(Path::new(&key));
-
-    let file = fs::File::open(path);
-
-    let reader = io::BufReader::new(file);
+    Ok(fs::read(storage.join(Path::new(&key)))?)
 }

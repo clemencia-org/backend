@@ -24,7 +24,7 @@ pub enum Relation {
         on_update = "NoAction",
         on_delete = "Cascade"
     )]
-    Course,
+    CourseItem,
 }
 
 impl ActiveModelBehavior for ActiveModel {}

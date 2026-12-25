@@ -24,3 +24,4 @@ sea-orm-migration = { version = "2.0.4", features = ["runtime-tokio-rustls", "sq
 axum-extra = { version = "0.12.7", features = ["cookie", "typed-header"] }
 time = "0.3.55"
 strum = { version = "0.28.0", features = ["derive", "strum_macros"] }
+migration = { path = "./migration" }

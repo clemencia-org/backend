@@ -1,4 +1,4 @@
-use sea_orm_migration::{prelude::*, schema::*};
+use sea_orm_migration::prelude::*;
 
 pub struct Migration;
 
@@ -16,17 +16,16 @@ impl MigrationTrait for Migration {
                 Table::create()
                     .table(Enrollments::Table)
                     .if_not_exists()
-                    .col(
-                        ColumnDef::new(Enrollments::UserId)
-                            .big_integer()
-                            .not_null()
-                            .primary_key(),
-                    )
+                    .col(ColumnDef::new(Enrollments::UserId).big_integer().not_null())
                     .col(
                         ColumnDef::new(Enrollments::CourseId)
                             .big_integer()
-                            .not_null()
-                            .primary_key(),
+                            .not_null(),
+                    )
+                    .primary_key(
+                        Index::create()
+                            .col(Enrollments::UserId)
+                            .col(Enrollments::CourseId),
                     )
                     .foreign_key(
                         ForeignKey::create()

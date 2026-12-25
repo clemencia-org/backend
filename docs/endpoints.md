@@ -242,7 +242,8 @@ Fetches a user by ID. Expects no request body.
 
 | Field | Type | Description |
 | :---: | :---: | :--- |
-| The JSON's body | `User` | The fetched user's payload. |
+| `user` | `User` | The fetched user's payload. |
+| `courses` | `Course[]` | The fetched user's enrolled courses. |
 
 ### Examples
 
@@ -255,13 +256,15 @@ Content-Type: application/json
 
 ```json
 {
-    "id": 1234,
-    "username": "xXSOULS_DEVOURERXx",
-    "name": null,
-    "surname": null,
-    "created_at": "2026-12-2511:00:00Z",
-    "email": "json@gmail.com",
-    "role": 0,
+    "user": {
+        "id": 1234,
+        "username": "xXSOULS_DEVOURERXx",
+        "name": null,
+        "surname": null,
+        "created_at": "2026-12-2511:00:00Z",
+        "email": "json@gmail.com",
+        "role": 0
+    },
     "courses": []
 }
 ```
@@ -281,7 +284,8 @@ Fethes a user by the access token. Expeects no request body.
 
 | Field | Type | Description |
 | :---: | :---: | :--- |
-| The JSON's body | `User` | The fetched user's payload. |
+| `user` | `User` | The fetched user's payload. |
+| `courses` | `Course[]` | The fetched user's enrolled courses. |
 
 ### Examples
 
@@ -294,13 +298,15 @@ Content-Type: application/json
 
 ```json
 {
-    "id": 1234,
-    "username": "xXSOULS_DEVOURERXx",
-    "name": null,
-    "surname": null,
-    "created_at": "2026-12-2511:00:00Z",
-    "email": "json@gmail.com",
-    "role": 0,
+    "user": {
+        "id": 1234,
+        "username": "xXSOULS_DEVOURERXx",
+        "name": null,
+        "surname": null,
+        "created_at": "2026-12-2511:00:00Z",
+        "email": "json@gmail.com",
+        "role": 0
+    },
     "courses": []
 }
 ```

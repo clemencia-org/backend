@@ -1,14 +1,20 @@
 use axum::response::IntoResponse;
 use dotenv::dotenv;
+use models::course::Course;
 use state::State;
+use tracing::debug;
 
 mod entities {
+    pub mod course;
+    pub mod enrollment;
     pub mod refresh_token;
     pub mod user;
 }
 mod models {
+    pub mod course;
     pub mod refresh_token;
     pub mod user;
+    pub mod enrollment;
 }
 mod auth_token;
 mod error;
@@ -38,6 +44,16 @@ async fn main() {
     let db = sea_orm::Database::connect(opt)
         .await
         .expect("Failed to connect to database");
+
+    // Register default courses
+    for course in Course::get_defaults() {
+        let _ = course.clone().register_in_db(&db).await.inspect_err(|e| {
+            debug!(
+                "Could not register default course {:?}-{:?}: {e}",
+                course.to, course.from
+            )
+        });
+    }
 
     // Get address from cmdline if provided
     let addr = std::env::args()

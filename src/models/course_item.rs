@@ -1,0 +1,90 @@
+use crate::{entities, error, models::block::Block};
+use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter};
+use tracing::debug;
+
+pub enum Kind {
+    Lesson,
+    Exercise,
+    Story,
+}
+
+pub struct CourseItem {
+    pub id: i64,
+    pub kind: Kind,
+    pub course_id: i64,
+    pub blocks: Vec<Block>,
+}
+
+impl TryFrom<i16> for Kind {
+    type Error = error::Code;
+
+    fn try_from(value: i16) -> Result<Self, Self::Error> {
+        match value {
+            x if x == Self::Lesson as i16 => Ok(Self::Lesson),
+            x if x == Self::Exercise as i16 => Ok(Self::Exercise),
+            x if x == Self::Story as i16 => Ok(Self::Story),
+            _ => Err(error::Code::InvalidCourseItemKind),
+        }
+    }
+}
+
+
+
+impl CourseItem {
+    async fn try_from_model(
+        db: &sea_orm::DatabaseConnection,
+        item: entities::course_item::Model,
+    ) -> Result<Self, error::Code> {
+        let blocks = entities::block::Entity::find()
+            .filter(entities::block::Column::ItemId.eq(item.id))
+            .all(db)
+            .await?;
+
+        Ok(Self {
+            id: item.id,
+            kind: item.kind.try_into()?,
+            course_id: item.course_id,
+            blocks: Block::from_vec(blocks),
+        })
+    }
+
+    pub async fn try_from_vec(db: &sea_orm::DatabaseConnection, items: Vec<entities::course_item::Model>)
+        -> Result<Vec<Self>, error::Code> {
+            let mut v = Vec::with_capacity(items.len());
+
+            for item in items {
+                v.push(Self::try_from_model(db, item).await?);
+            }
+
+            Ok(v)
+    }
+
+    pub fn new(kind: Kind, course_id: i64) -> Self {
+        Self {
+            id: 0,
+            kind,
+            course_id,
+            blocks: Vec::new(),
+        }
+    }
+
+    pub fn block(mut self, block: Block) -> Self {
+        self.blocks.push(block);
+        self
+    }
+
+    pub async fn find_in_db(
+        db: &sea_orm::DatabaseConnection,
+        id: i64,
+    ) -> Result<Self, error::Code> {
+        let item = entities::course_item::Entity::find()
+            .filter(entities::course_item::Column::Id.eq(id))
+            .one(db)
+            .await?;
+
+        match item {
+            Some(model) => Ok(Self::try_from_model(db, model).await?),
+            None => Err(error::Code::Unknown),
+        }
+    }
+}

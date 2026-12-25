@@ -1,4 +1,4 @@
-use crate::{entities, error};
+use crate::{entities, error, models::course_item::CourseItem};
 use axum::response::IntoResponse;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter};
 use serde::Serialize;
@@ -101,6 +101,20 @@ impl Course {
             Some(model) => Ok(model.try_into()?),
             None => Err(error::Code::CourseNotFound),
         }
+    }
+
+    pub async fn get_items(
+        self,
+        db: &sea_orm::DatabaseConnection,
+    ) -> Result<Vec<CourseItem>, error::Code> {
+        Ok(CourseItem::try_from_vec(
+            db,
+            entities::course_item::Entity::find()
+                .filter(entities::course_item::Column::CourseId.eq(self.id))
+                .all(db)
+                .await?,
+        )
+        .await?)
     }
 
     pub async fn find_by_id(

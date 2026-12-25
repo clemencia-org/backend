@@ -23,7 +23,8 @@ pub enum Code {
     CourseNotFound,
     InvalidRole,
     InvalidLanguage,
-    IO
+    IO,
+    InvalidCourseItemKind,
 }
 
 #[derive(Serialize)]
@@ -93,7 +94,8 @@ impl Into<Response> for Code {
             Self::InvalidPayload
             | Self::InvalidEndpoint
             | Self::InvalidRole
-            | Self::InvalidLanguage => Error::to_response(StatusCode::BAD_REQUEST, self),
+            | Self::InvalidLanguage
+            | Self::InvalidCourseItemKind => Error::to_response(StatusCode::BAD_REQUEST, self),
         }
     }
 }
@@ -126,6 +128,7 @@ impl Display for Code {
                 Self::InvalidRole => "Invalid role",
                 Self::InvalidLanguage => "Invalid language",
                 Self::IO => "I/O error",
+                Self::InvalidCourseItemKind => "Invalid course item kind",
                 _ => "Unknown",
             }
         )

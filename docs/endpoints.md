@@ -102,7 +102,7 @@ Content-Type: application/json
         "surname": null,
         "created_at": "2026-12-2511:00:00Z",
         "email": "json@gmail.com",
-        "role": 0,
+        "role": "Member",
         "courses": []
     }
 }
@@ -164,7 +164,7 @@ Content-Type: application/json
         "surname": null,
         "created_at": "2026-12-2511:00:00Z",
         "email": "json@gmail.com",
-        "role": 0,
+        "role": "Member",
         "courses": []
     }
 }
@@ -261,7 +261,7 @@ Content-Type: application/json
     "surname": null,
     "created_at": "2026-12-2511:00:00Z",
     "email": "json@gmail.com",
-    "role": 0,
+    "role": "Member",
     "courses": []
 }
 ```
@@ -300,7 +300,7 @@ Content-Type: application/json
     "surname": null,
     "created_at": "2026-12-2511:00:00Z",
     "email": "json@gmail.com",
-    "role": 0,
+    "role": "Member",
     "courses": []
 }
 ```

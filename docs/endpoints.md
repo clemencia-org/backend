@@ -46,7 +46,7 @@ For a list of error codes, see [the error codes doc](./error-codes.md).
 
 ---
 
-## `/api/auth/register` - `POST`
+## `/api/auth/register` - POST
 
 Registers a new user, returns an access token (valid for 2 hours) and user
 record, and sets a refresh token cookie.
@@ -271,7 +271,7 @@ Content-Type: application/json
 
 ## `/api/me` - GET
 
-Fethes a user by the access token. Expeects no request body.
+Fetches a user by the access token. Expects no request body.
 
 ### Headers
 

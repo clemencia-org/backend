@@ -5,16 +5,18 @@ use state::State;
 use tracing::debug;
 
 mod entities {
+    pub mod block;
     pub mod course;
+    pub mod course_item;
     pub mod enrollment;
     pub mod refresh_token;
     pub mod user;
 }
 mod models {
     pub mod course;
+    pub mod enrollment;
     pub mod refresh_token;
     pub mod user;
-    pub mod enrollment;
 }
 mod auth_token;
 mod error;
@@ -24,6 +26,7 @@ mod handlers {
 }
 mod languages;
 mod state;
+mod storage;
 mod validated;
 
 static DEFAULT_PORT: &str = "8080";
@@ -38,8 +41,8 @@ async fn main() {
         std::env::var("DATABASE_URL").expect("DATABASE_URL must be set"),
     );
     opt.max_connections(1);
-
     let secret = std::env::var("JWT_SECRET").expect("JWT_SECRET must be set");
+    let storage = storage::init();
 
     let db = sea_orm::Database::connect(opt)
         .await
@@ -67,7 +70,11 @@ async fn main() {
         .parse()
         .unwrap();
 
-    let state = State { db, secret };
+    let state = State {
+        db,
+        secret,
+        storage,
+    };
     let router = axum::Router::new()
         .route(
             "/api/auth/register",

@@ -23,12 +23,19 @@ pub enum Code {
     CourseNotFound,
     InvalidRole,
     InvalidLanguage,
+    IO
 }
 
 #[derive(Serialize)]
 pub struct Error {
     message: String,
     pub code: u8,
+}
+
+impl From<std::io::Error> for Code {
+    fn from(value: std::io::Error) -> Self {
+        Self::IO
+    }
 }
 
 impl From<hex::FromHexError> for Code {
@@ -76,7 +83,8 @@ impl Into<Response> for Code {
             | Self::DB
             | Self::UserNotFound
             | Self::CouldNotDecodeHex
-            | Self::CourseNotFound => Error::to_response(StatusCode::INTERNAL_SERVER_ERROR, self),
+            | Self::CourseNotFound
+            | Self::IO => Error::to_response(StatusCode::INTERNAL_SERVER_ERROR, self),
             Self::UsernameAlreadyExists => Error::to_response(StatusCode::CONFLICT, self),
             Self::PasswordIncorrect
             | Self::NoRefreshCookieProvided
@@ -117,6 +125,7 @@ impl Display for Code {
                 Self::CourseNotFound => "Course not found",
                 Self::InvalidRole => "Invalid role",
                 Self::InvalidLanguage => "Invalid language",
+                Self::IO => "I/O error",
                 _ => "Unknown",
             }
         )

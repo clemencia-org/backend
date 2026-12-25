@@ -2,9 +2,10 @@ use crate::{entities, error};
 use axum::response::IntoResponse;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter};
 use serde::Serialize;
+use strum::IntoEnumIterator;
 use tracing::debug;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, strum::EnumIter, strum::Display)]
 pub enum Language {
     English,
     Spanish,
@@ -32,6 +33,13 @@ impl TryInto<Language> for i16 {
         match self {
             x if x == Language::English as i16 => Ok(Language::English),
             x if x == Language::Spanish as i16 => Ok(Language::Spanish),
+            x if x == Language::Arabic as i16 => Ok(Language::Arabic),
+            x if x == Language::French as i16 => Ok(Language::French),
+            x if x == Language::German as i16 => Ok(Language::German),
+            x if x == Language::Italian as i16 => Ok(Language::Italian),
+            x if x == Language::Portuguese as i16 => Ok(Language::Portuguese),
+            x if x == Language::Chinese as i16 => Ok(Language::Chinese),
+            x if x == Language::Japanese as i16 => Ok(Language::Japanese),
             _ => Err(error::Code::InvalidLanguage),
         }
     }
@@ -58,12 +66,17 @@ impl Into<axum::response::Response> for Course {
 
 impl Course {
     pub fn get_defaults() -> Vec<Self> {
-        // TODO: populate
-        vec![Self::new(
-            "spanish-english".to_string(),
-            Language::Spanish,
-            Language::English,
-        )]
+        let mut vec = Vec::new();
+
+        for language in Language::iter() {
+            vec.push(Self::new(
+                format!("spanish-{}", language.to_string().to_lowercase()),
+                language,
+                Language::Spanish,
+            ));
+        }
+
+        vec
     }
 
     pub fn new(slug: String, to: Language, from: Language) -> Self {

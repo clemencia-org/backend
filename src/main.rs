@@ -13,19 +13,18 @@ mod entities {
     pub mod user;
 }
 mod models {
+    pub mod block;
     pub mod course;
+    pub mod course_item;
     pub mod enrollment;
     pub mod refresh_token;
     pub mod user;
-    pub mod course_item;
-    pub mod block;
 }
 mod auth_token;
 mod error;
 mod handlers {
     pub mod get;
     pub mod post;
-    pub mod put;
 }
 mod languages;
 mod state;
@@ -97,8 +96,22 @@ async fn main() {
         )
         .route("/api/user/{id}", axum::routing::get(handlers::get::user))
         .route("/api/me", axum::routing::get(handlers::get::me))
-        .route("/api/course/{slug}", axum::routing::get(handlers::get::course))
-        .route("/api/enroll/{slug}", axum::routing::put(handlers::put::enroll))
+        .route(
+            "/api/course/{slug}",
+            axum::routing::get(handlers::get::course),
+        )
+        .route(
+            "/api/enroll/{slug}",
+            axum::routing::post(handlers::post::enroll),
+        )
+        .route(
+            "/api/image/{course}/{item}/{id}",
+            axum::routing::get(handlers::get::image),
+        )
+        .route(
+            "/api/audio/{course}/{item}/{id}",
+            axum::routing::get(handlers::get::audio),
+        )
         .fallback(fallback)
         .with_state(state);
 

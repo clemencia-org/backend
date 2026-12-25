@@ -25,7 +25,6 @@ pub enum Code {
     InvalidLanguage,
     IO,
     InvalidCourseItemKind,
-    AccessTokenExpired,
     UserAlreadyEnrolledInCourse,
 }
 
@@ -94,8 +93,7 @@ impl Into<Response> for Code {
             Self::PasswordIncorrect
             | Self::NoRefreshCookieProvided
             | Self::InvalidRefreshToken
-            | Self::InvalidAccessToken
-            | Self::AccessTokenExpired => Error::to_response(StatusCode::UNAUTHORIZED, self),
+            | Self::InvalidAccessToken => Error::to_response(StatusCode::UNAUTHORIZED, self),
             Self::InvalidPayload
             | Self::InvalidEndpoint
             | Self::InvalidRole
@@ -134,7 +132,6 @@ impl Display for Code {
                 Self::InvalidLanguage => "Invalid language",
                 Self::IO => "I/O error",
                 Self::InvalidCourseItemKind => "Invalid course item kind",
-                Self::AccessTokenExpired => "Access token expired",
                 Self::UserAlreadyEnrolledInCourse => "User already enrolled in course",
                 _ => "Unknown",
             }

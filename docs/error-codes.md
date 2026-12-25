@@ -19,7 +19,10 @@ operation.
 | 9 | `NoRefreshCookieProvided` | A refresh cookie was not provided with the request. |
 | 10 | `InvalidRefreshToken` | The provided refresh token is expired, never existed, or incorrect for the requested user. |
 | 11 | `CouldNotDecodeHex` | The provided refresh token's hex could not be decoded. |
-| 12 | `InvalidAccessToken` | The provided access token is expired, never existed, or was created for a different user. |
+| 12 | `InvalidAccessToken` | The provided access never existed or was created for a different user. |
 | 13 | `CourseNotFound` | The requested course slug does not have an associated course stored. |
 | 14 | `InvalidRole` | The provided role ID is invalid. |
 | 15 | `InvalidLanguage` | The provided language ID is invalid. |
+| 16 | `IO` | An I/O error occurred in the server. |
+| 17 | `InvalidCourseItemKind` | The provided course item kind is invalid. |
+| 18 | `UserAlreadyEnrolledInCourse` | The user has already enrolled in the requested course. |

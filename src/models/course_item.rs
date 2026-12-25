@@ -13,8 +13,17 @@ pub enum Kind {
 pub struct CourseItem {
     pub id: i64,
     pub kind: Kind,
+    #[serde(skip_serializing)]
     pub course_id: i64,
     pub blocks: Vec<Block>,
+}
+
+#[derive(Serialize)]
+pub struct CourseItemResp {
+    pub id: i64,
+    pub kind: Kind,
+    pub blocks: Vec<Block>
+
 }
 
 impl TryFrom<i16> for Kind {
@@ -31,6 +40,33 @@ impl TryFrom<i16> for Kind {
 }
 
 impl CourseItem {
+    pub fn into_response(self) -> CourseItemResp {
+        let course = self.course_id;
+        let item = self.id;
+
+        let blocks = self
+            .blocks
+            .into_iter()
+            .map(|b| Block {
+                id: b.id,
+                title: b.title,
+                body: b.body,
+                image: b.image.map(|id| {
+                    format!("/api/image/{course}/{item}/{id}")
+                }),
+                audio: b.audio.map(|id| {
+                    format!("/api/audio/{course}/{item}/{id}")
+                }),
+                answer: b.answer
+            }).collect();
+
+        CourseItemResp {
+            id: self.id,
+            kind: self.kind,
+            blocks
+        }
+    }
+
     async fn try_from_model(
         db: &sea_orm::DatabaseConnection,
         item: entities::course_item::Model,

@@ -1,15 +1,17 @@
 use crate::{
     auth_token, error,
-    models::{self, course::Course, course_item::CourseItem, user::User},
+    models::{self, course::Course, course_item::CourseItemResp, user::User},
     state::State,
+    storage,
 };
 use axum::{
     extract,
     response::{IntoResponse, Response},
 };
 use axum_extra::headers;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tracing::debug;
+use uuid::Uuid;
 
 // /api/user/{id}
 #[derive(Serialize)]
@@ -93,7 +95,7 @@ async fn try_me(
 #[derive(Serialize)]
 struct CourseResp {
     pub course: Course,
-    pub items: Vec<CourseItem>,
+    pub items: Vec<CourseItemResp>,
 }
 
 impl Into<Response> for CourseResp {
@@ -114,7 +116,87 @@ pub async fn course(
 
 async fn try_course(state: State, slug: String) -> Result<Response, error::Code> {
     let course = Course::find_in_db(&state.db, slug).await?;
-    let items = course.get_items(&state.db).await?;
+    let course_items = course.get_items(&state.db).await?;
+
+    let mut items = Vec::with_capacity(course_items.len());
+    for item in course_items {
+        items.push(item.into_response())
+    }
 
     Ok(CourseResp { course, items }.into())
+}
+
+#[derive(Deserialize)]
+pub struct MediaPath {
+    course: i64,
+    item: i64,
+    id: Uuid,
+}
+
+// /api/image/{course}/{item}/{id}
+pub async fn image(
+    extract::State(state): extract::State<State>,
+    extract::Path(path): extract::Path<MediaPath>,
+    axum_extra::TypedHeader(auth): axum_extra::TypedHeader<
+        headers::Authorization<headers::authorization::Bearer>,
+    >,
+) -> Response {
+    match try_image(state, path, auth).await {
+        Ok(resp) => resp,
+        Err(e) => e.into(),
+    }
+}
+
+async fn try_image(
+    state: State,
+    path: MediaPath,
+    _auth: headers::Authorization<headers::authorization::Bearer>,
+) -> Result<Response, error::Code> {
+    // TODO: Check user role.
+
+    let content = storage::read(
+        &state.storage,
+        format!("image/{}/{}/{}.png", path.course, path.item, path.id),
+    )?;
+
+    Ok((
+        axum::http::StatusCode::OK,
+        [(axum::http::header::CONTENT_TYPE, "image/png")],
+        axum::body::Body::from(content),
+    )
+        .into_response())
+}
+
+// /api/audio/{course}/{item}/{id}
+pub async fn audio(
+    extract::State(state): extract::State<State>,
+    extract::Path(path): extract::Path<MediaPath>,
+    axum_extra::TypedHeader(auth): axum_extra::TypedHeader<
+        headers::Authorization<headers::authorization::Bearer>,
+    >,
+) -> Response {
+    match try_audio(state, path, auth).await {
+        Ok(resp) => resp,
+        Err(e) => e.into(),
+    }
+}
+
+async fn try_audio(
+    state: State,
+    path: MediaPath,
+    _auth: headers::Authorization<headers::authorization::Bearer>,
+) -> Result<Response, error::Code> {
+    // TODO: Check user role.
+
+    let content = storage::read(
+        &state.storage,
+        format!("audio/{}/{}/{}.mp3", path.course, path.item, path.id),
+    )?;
+
+    Ok((
+        axum::http::StatusCode::OK,
+        [(axum::http::header::CONTENT_TYPE, "audio/mp3")],
+        axum::body::Body::from(content),
+    )
+        .into_response())
 }

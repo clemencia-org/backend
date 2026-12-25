@@ -43,6 +43,10 @@ For a list of error codes, see [the error codes doc](./error-codes.md).
 | `POST` | `/api/auth/logout` | Bearer token and refresh cookie | None | None, and clears the cookie. |
 | `GET` | `/api/user/{id}` | Bearer token | None | A JSON of `user`. |
 | `GET` | `/api/me` | Bearer token | None | A JSON of `user`. |
+| `GET` | `/api/course/{slug}` | None | None | A JSON of `course` and an array of `items` |
+| `POST` | `/api/enroll/{slug}` | Bearer token | None | None. |
+| `GET` | `/api/image/{course}/{item}/{id}` | Bearer token | None | An image file. |
+| `GET` | `/api/audio/{course}/{item}/{id}` | Bearer token | None | An audio file. |
 
 ---
 
@@ -310,3 +314,96 @@ Content-Type: application/json
     "courses": []
 }
 ```
+
+## `/api/course/{slug}` - GET
+
+Fetches a course's information and items based on the `slug` provided. Expects
+neither a request body, nor any headers.
+
+### Response
+
+| Field | Type | Description |
+| :---: | :---: | :--- |
+| `course` | `Course` | The course identified by `slug`. |
+| `items` | `CourseItem[]` | The items the course provides. |
+
+### Examples
+
+#### Response
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+```
+
+```json
+{
+    "course": {
+        "id": 2,
+        "slug": "spanish-english",
+        "from": "English",
+        "to": "Spanish"
+    },
+    "items": []
+}
+```
+
+## `/api/enroll/{slug}` - POST
+
+Enrolls a user identified by the provided access token into the course
+identified by `slug`. Expects no request body and responds with no JSON body
+unless it fails.
+
+### Headers
+
+| Header | Value |
+| :---: | :---: |
+| `Authorization` | `Bearer <jwt-access-token>` |
+
+## `/api/image/{course}/{item}/{id}`
+
+Looks up an image identified by `id` that belongs to the item identified by
+`item`, which itself belongs to the course identified by `course`. Expects no
+request body.
+
+### Headers
+
+| Header | Value |
+| :---: | :---: |
+| `Authorization` | `Bearer <jwt-access-token>` |
+
+### Path parameters
+
+| Parameter | Type | Description |
+| :---: | :---: | :--- |
+| `course` | `number` | The ID of the course the resource belongs to. |
+| `item` | `number` | The ID of the item the resource belongs to. |
+| `id` | `string` | The UUID of the resource. |
+
+### Response
+
+Responds with a literal image file, not JSON.
+
+## `/api/audio/{course}/{item}/{id}`
+
+Looks up an audio identified by `id` that belongs to the item identified by
+`item`, which itself belongs to the course identified by `course`. Expects no
+request body.
+
+### Headers
+
+| Header | Value |
+| :---: | :---: |
+| `Authorization` | `Bearer <jwt-access-token>` |
+
+### Path parameters
+
+| Parameter | Type | Description |
+| :---: | :---: | :--- |
+| `course` | `number` | The ID of the course the resource belongs to. |
+| `item` | `number` | The ID of the item the resource belongs to. |
+| `id` | `string` | The UUID of the resource. |
+
+### Response
+
+Responds with a literal audio file, not JSON.

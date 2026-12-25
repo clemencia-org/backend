@@ -44,3 +44,25 @@ language.
 | Portuguese | 6 |
 | Chinese | 7 |
 | Japanese | 8 |
+
+## `CourseItem`
+
+This type is a description of a course item.
+
+| Field | Type | Description |
+| :---: | :---: | :--- |
+| `id` | `number` | The ID of the course item. |
+| `kind` | `string` | The course item's kind, one of: "Lesson", "Exercise", "Story". |
+| `blocks` | `Block[]` | The course item's blocks. |
+
+## `Block`
+
+This type describes a course item's contents.
+
+| Field | Type | Description |
+| `id` | `number` | The block's ID. |
+| `title` | `string?` | The block's title. |
+| `body` | `string?` | The block's body. |
+| `image` | `string?` | The block's image resource's endpoint. |
+| `audio` | `string?` | The block's audio resource's endpoint. |
+| `answer` | `string?` | The block's answer, in case it is an exercise. |

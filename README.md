@@ -10,6 +10,8 @@ To initialize the database, you must have a `.env` file containing:
 ```bash
 DATABASE_URL  # The URL of your database
 JWT_SECRET    # The secret used to hash user auth tokens
+STORAGE_ROOT  # The root directory of where all of the audio and images of
+              # course items will go.
 ```
 
 The `DATABASE_URL` must be provided in this format:

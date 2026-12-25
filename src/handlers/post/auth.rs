@@ -46,7 +46,7 @@ struct RegisterResp {
 
 impl Into<Response> for RegisterResp {
     fn into(self) -> Response {
-        (axum::http::StatusCode::OK, axum::Json(self)).into_response()
+        (axum::http::StatusCode::CREATED, axum::Json(self)).into_response()
     }
 }
 

@@ -71,7 +71,7 @@ pub fn get_user_id(secret: String, token: &str) -> Result<i64, error::Code> {
     debug!("Got id {}", data.claims.sub);
 
     if data.claims.exp <= chrono::Utc::now().timestamp() as usize {
-        return Err(error::Code::AccessTokenExpired);
+        return Err(error::Code::InvalidAccessToken);
     }
 
     let Ok(id) = data.claims.sub.parse() else {

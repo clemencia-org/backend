@@ -20,6 +20,9 @@ pub enum Code {
     InvalidRefreshToken,
     CouldNotDecodeHex,
     InvalidAccessToken,
+    CourseNotFound,
+    InvalidRole,
+    InvalidLanguage,
 }
 
 #[derive(Serialize)]
@@ -72,17 +75,17 @@ impl Into<Response> for Code {
             | Self::FailedToGetRandomNumber
             | Self::DB
             | Self::UserNotFound
-            | Self::CouldNotDecodeHex => {
-                Error::to_response(StatusCode::INTERNAL_SERVER_ERROR, self)
-            }
+            | Self::CouldNotDecodeHex
+            | Self::CourseNotFound => Error::to_response(StatusCode::INTERNAL_SERVER_ERROR, self),
             Self::UsernameAlreadyExists => Error::to_response(StatusCode::CONFLICT, self),
             Self::PasswordIncorrect
             | Self::NoRefreshCookieProvided
             | Self::InvalidRefreshToken
             | Self::InvalidAccessToken => Error::to_response(StatusCode::UNAUTHORIZED, self),
-            Self::InvalidPayload | Self::InvalidEndpoint => {
-                Error::to_response(StatusCode::BAD_REQUEST, self)
-            }
+            Self::InvalidPayload
+            | Self::InvalidEndpoint
+            | Self::InvalidRole
+            | Self::InvalidLanguage => Error::to_response(StatusCode::BAD_REQUEST, self),
         }
     }
 }
@@ -111,6 +114,9 @@ impl Display for Code {
                 Self::InvalidRefreshToken => "Invalid refresh token",
                 Self::CouldNotDecodeHex => "Could not decode hex",
                 Self::InvalidAccessToken => "Invalid access token",
+                Self::CourseNotFound => "Course not found",
+                Self::InvalidRole => "Invalid role",
+                Self::InvalidLanguage => "Invalid language",
                 _ => "Unknown",
             }
         )

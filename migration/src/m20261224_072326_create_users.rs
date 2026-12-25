@@ -26,13 +26,17 @@ impl MigrationTrait for Migration {
                     .col(ColumnDef::new(Users::Username).string().not_null())
                     .col(ColumnDef::new(Users::Name).string().null())
                     .col(ColumnDef::new(Users::Surname).string().null())
-                    .col(ColumnDef::new(Users::CreatedAt).timestamp_with_time_zone().not_null())
+                    .col(
+                        ColumnDef::new(Users::CreatedAt)
+                            .timestamp_with_time_zone()
+                            .not_null(),
+                    )
                     .col(ColumnDef::new(Users::Email).string().not_null())
                     .col(ColumnDef::new(Users::Password).string().not_null())
                     .col(ColumnDef::new(Users::Role).small_integer().not_null())
                     .col(
                         ColumnDef::new(Users::Courses)
-                            .array(ColumnType::SmallInteger)
+                            .array(ColumnType::String(StringLen::None))
                             .not_null(),
                     )
                     .to_owned(),

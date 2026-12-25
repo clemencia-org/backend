@@ -15,4 +15,4 @@ This type is a description of a user's data.
 | `created_at` | `string` | The RFC 3339 format of the time the user was added to the server's database. |
 | `email` | `string` | The e-mail of the user. |
 | `role` | `number` | One of: 0 (member), 1 (premium), 2 (admin). This decides the user's permissions. |
-| `courses` | `list<string>` | A list of the slugs of the courses the user has registered in. |
+| `courses` | `string[]` | A list of the slugs of the courses the user has registered in. |

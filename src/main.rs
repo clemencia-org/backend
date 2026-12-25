@@ -3,12 +3,15 @@ use dotenv::dotenv;
 use state::State;
 
 mod entities {
+    pub mod course;
+    pub mod enrollment;
     pub mod refresh_token;
     pub mod user;
 }
 mod models {
     pub mod refresh_token;
     pub mod user;
+    pub mod course;
 }
 mod auth_token;
 mod error;

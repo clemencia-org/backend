@@ -26,19 +26,24 @@ pub struct User {
     pub courses: Vec<String>,
 }
 
-impl From<i16> for Role {
-    fn from(value: i16) -> Self {
-        match value {
-            2 => Self::Admin,
-            1 => Self::Premium,
-            _ => Self::Member,
+impl TryInto<Role> for i16 {
+    type Error = error::Code;
+
+    fn try_into(self) -> Result<Role, Self::Error> {
+        match self {
+            x if x == Role::Member as i16 => Ok(Role::Member),
+            x if x == Role::Premium as i16 => Ok(Role::Premium),
+            x if x == Role::Admin as i16 => Ok(Role::Admin),
+            _ => Err(error::Code::InvalidRole),
         }
     }
 }
 
-impl From<entities::user::Model> for User {
-    fn from(user: entities::user::Model) -> Self {
-        Self {
+impl TryFrom<entities::user::Model> for User {
+    type Error = error::Code;
+
+    fn try_from(user: entities::user::Model) -> Result<Self, Self::Error> {
+        Ok(Self {
             id: user.id,
             username: user.username,
             name: user.name,
@@ -46,9 +51,9 @@ impl From<entities::user::Model> for User {
             created_at: user.created_at.into(),
             email: user.email,
             password: user.password,
-            role: user.role.into(),
+            role: user.role.try_into()?,
             courses: user.courses,
-        }
+        })
     }
 }
 
@@ -67,7 +72,7 @@ impl Into<axum::response::Response> for User {
 
 impl User {
     pub fn new(username: String, email: String, password: String) -> Result<Self, error::Code> {
-        Ok(User {
+        Ok(Self {
             id: 0,
             username,
             name: None,
@@ -93,7 +98,7 @@ impl User {
             .inspect_err(|e| debug!("Could not find user with id {id}: {e}"))?;
 
         match user {
-            Some(model) => Ok(model.into()),
+            Some(model) => Ok(model.try_into()?),
             None => Err(error::Code::UserNotFound),
         }
     }
@@ -108,7 +113,7 @@ impl User {
             .await?;
 
         match user {
-            Some(model) => Ok(model.into()),
+            Some(model) => Ok(model.try_into()?),
             None => Err(error::Code::UserNotFound),
         }
     }
@@ -134,7 +139,7 @@ impl User {
             .await
             .inspect_err(|e| debug!("Inserting user failed: {e}"))?;
 
-        Ok(inserted.into())
+        Ok(inserted.try_into()?)
     }
 
     pub async fn verify_password(

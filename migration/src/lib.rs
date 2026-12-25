@@ -2,6 +2,8 @@ pub use sea_orm_migration::prelude::*;
 
 mod m20261224_072326_create_users;
 mod m20261224_072341_create_refresh_tokens;
+mod m20261225_090457_create_courses;
+mod m20261225_090500_create_enrollment;
 
 pub struct Migrator;
 
@@ -11,6 +13,8 @@ impl MigratorTrait for Migrator {
         vec![
             Box::new(m20261224_072326_create_users::Migration),
             Box::new(m20261224_072341_create_refresh_tokens::Migration),
+            Box::new(m20261225_090457_create_courses::Migration),
+            Box::new(m20261225_090500_create_enrollment::Migration),
         ]
     }
 }

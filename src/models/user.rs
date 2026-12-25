@@ -22,17 +22,16 @@ pub struct User {
     pub email: String,
     #[serde(skip_serializing)]
     pub password: String,
-    pub languages: Vec<(u8, u8)>,
     pub role: Role,
-    pub courses: Vec<i16>,
+    pub courses: Vec<String>,
 }
 
 impl From<i16> for Role {
     fn from(value: i16) -> Self {
         match value {
-            0 => Self::Member,
+            2 => Self::Admin,
             1 => Self::Premium,
-            _ => Self::Admin,
+            _ => Self::Member,
         }
     }
 }
@@ -47,7 +46,6 @@ impl From<entities::user::Model> for User {
             created_at: user.created_at.into(),
             email: user.email,
             password: user.password,
-            languages: user.languages,
             role: user.role.into(),
             courses: user.courses,
         }
@@ -77,7 +75,6 @@ impl User {
             created_at: chrono::Utc::now(),
             email,
             password: hash_password(&password)?,
-            languages: Vec::new(),
             role: Role::Member,
             courses: Vec::new(),
         })
@@ -137,9 +134,7 @@ impl User {
             .await
             .inspect_err(|e| debug!("Inserting user failed: {e}"))?;
 
-        let mut user: User = inserted.into();
-        user.languages = self.languages;
-        Ok(user)
+        Ok(inserted.into())
     }
 
     pub async fn verify_password(

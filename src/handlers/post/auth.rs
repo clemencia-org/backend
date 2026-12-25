@@ -138,12 +138,7 @@ async fn try_login(state: State, jar: CookieJar, req: LoginReq) -> Result<Respon
     Ok((jar, resp).into_response())
 }
 
-// /api/auth/refresh
-#[derive(Deserialize)]
-pub struct RefreshReq {
-    user_id: i64,
-}
-
+// /api/auth/refresh{id}
 #[derive(Serialize)]
 struct RefreshResp {
     token: String,
@@ -158,19 +153,15 @@ impl Into<Response> for RefreshResp {
 pub async fn refresh(
     extract::State(state): extract::State<State>,
     jar: CookieJar,
-    validated::Json(req): validated::Json<RefreshReq>,
+    extract::Path(id): extract::Path<i64>,
 ) -> Response {
-    match try_refresh(state, jar, req).await {
+    match try_refresh(state, jar, id).await {
         Ok(resp) => resp,
         Err(e) => e.into(),
     }
 }
 
-async fn try_refresh(
-    state: State,
-    jar: CookieJar,
-    req: RefreshReq,
-) -> Result<Response, error::Code> {
+async fn try_refresh(state: State, jar: CookieJar, id: i64) -> Result<Response, error::Code> {
     let Some(cookie) = jar.get(REFRESH_COOKIE) else {
         return Err(error::Code::NoRefreshCookieProvided);
     };
@@ -180,19 +171,14 @@ async fn try_refresh(
         return Err(error::Code::CouldNotDecodeHex);
     };
 
-    let (refresh_token, days) = RefreshToken::rotate(
-        &state.db,
-        req.user_id,
-        refresh_token::RotateExpiry::Auto,
-        old_raw,
-    )
-    .await?;
+    let (refresh_token, days) =
+        RefreshToken::rotate(&state.db, id, refresh_token::RotateExpiry::Auto, old_raw).await?;
 
     let cookie = build_refresh_cookie(refresh_token, days);
 
     let jar = jar.add(cookie);
     let resp: Response = RefreshResp {
-        token: auth_token::new(state.secret, req.user_id)?,
+        token: auth_token::new(state.secret, id)?,
     }
     .into();
 

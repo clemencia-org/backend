@@ -1,13 +1,63 @@
 # API endpoints
 
-This document lists every endpoint this back-end accepts, its functionality,
-and a description for its required JSON payload.
+This document lists every endpoint accepted by the backend, its required
+headers, path and body parameters, responses, and concrete JSON examples.
 
-For a list of types the back-end uses, see [the types doc](./types.md).
+For shared data types, see [the types doc](./types.md)
 
-## `/api/auth/register` POST
+## Conventions
 
-This endpoint will register a new user with the provided information.
+- **Authentication**: Protected routes expect `Authorization: Bearer <token>`.
+  Access tokens are issued by `/api/auth/login`, `/api/auth/register`, and
+  `/api/auth/refresh`.
+- **Cookies**: Refresh token endpoints rely on an `HttpOnly` refresh token
+  cookie set by the server.
+
+## Failure
+
+Whenever a request fails, the server responds with a JSON as follows:
+
+| Field | Type | Description |
+| :---: | :---: | :--- |
+| `message` | `string` | The error message and http response string. |
+| `code` | `number` | The error code associated with the error message. |
+
+Example:
+
+```json
+{
+    "message": "409 Conflict: Username already exists",
+    "code": 7
+}
+```
+
+For a list of error codes, see [the error codes doc](./error-codes.md).
+
+## Summary
+
+| Method | Path | Auth | Request body | Success response |
+| :---: | :---: | :---: | :---: | :--- |
+| `POST` | `/api/auth/register` | None | JSON | A JSON of `token`, `user`, as well as a cookie. |
+| `POST` | `/api/auth/login` | None | JSON | A JSON of `token`, `user`, as well as a cookie. |
+| `POST` | `/api/auth/refresh` | Refresh cookie | JSON | A JSON of `token`. |
+| `POST` | `/api/auth/logout` | Bearer token and refresh cookie | None | None, and clears the cookie. |
+| `GET` | `/api/user/{id}` | Bearer token | None | A JSON of `user`. |
+| `GET` | `/api/me` | Bearer token | None | A JSON of `user`. |
+
+---
+
+## `/api/auth/register` - `POST`
+
+Registers a new user, returns an access token (valid for 2 hours) and user
+record, and sets a refresh token cookie.
+
+### Headers
+
+| Header | Value |
+| :---: | :---: |
+| `Content-Type` | `application/json` |
+
+### Request body
 
 | Field | Type | Description |
 | :---: | :---: | :--- |
@@ -15,55 +65,242 @@ This endpoint will register a new user with the provided information.
 | `email` | `string` | The e-mail of the new user. |
 | `password` | `string` | The password of the new user. |
 
-The API will respond back as follows if no errors occur:
+### Response
 
 | Field | Type | Description |
-| `token` | `string` | The authorization token of the user, valid for 2 hours. |
+| :---: | :---: | :--- |
+| `token` | `string` | The access token generated for the user, valid for 2 hours. |
 | `user` | `User` | The created user's payload. |
 
-This operation provides a refresh token cookie to the browser.
+### Examples
 
-## `/api/auth/login` POST
+#### Request
 
-This endpoint will verify a user's password and return their data if it is
-correct.
+```json
+{
+    "username": "xXSOULS_DEVOURERXx",
+    "email": "jason@gmail.com",
+    "password": "password1234"
+}
+```
+
+#### Response
+
+```http
+HTTP/1.1 200 OK
+Set-Cookie: refresh_token=...; HttpOnly; SameSite=Strict; Path=/api/auth
+Content-Type: application/json
+```
+
+```json
+{
+    "token": "<jwt-access-token>",
+    "user": {
+        "id": 1234,
+        "username": "xXSOULS_DEVOURERXx",
+        "name": null,
+        "surname": null,
+        "created_at": "2026-12-2511:00:00Z",
+        "email": "json@gmail.com",
+        "role": 0,
+        "courses": []
+    }
+}
+```
+
+## `/api/auth/login` - POST
+
+Verifies a user's credentials and returns their `User` payload alongside an
+access token. It also sets a refresh cookie.
+
+### Headers
+
+| Header | Value |
+| :---: | :---: |
+| `Content-Type` | `application/json` |
+
+### Request body
 
 | Field | Type | Description |
 | :---: | :---: | :--- |
-| `username` | `string` | The username of the user that's requesting the login. |
-| `password` | `string` | The password that the user provided. |
-| `stay_signed_in` | `boolean` | Whether the user would like to stay signed in, which validates a session for the next 30 days. If false, the session is valid for only 1 day. |
+| `username` | `string` | Username of the user requesting the login. |
+| `password` | `string` | Password of the user requesting the login. |
+| `stay_signed_in` | `bool` | `true` for a 30-day session, `false` for a 1-day session. |
 
-The API will respond back with a `User` payload if successful.
-
-This operation provides a refresh token cookie to the browser.
-
-## `/api/auth/refresh` POST
-
-This endpoint will refresh a user's access token and return the new one.
+### Response
 
 | Field | Type | Description |
 | :---: | :---: | :--- |
-| `user_id` | `number` | The ID of the user that's requesting an access token refresh. |
+| `token` | `string` | The access token generated for the user, valid for 2 hours. |
+| `user` | `User` | The logged-in user's payload. |
 
-The API will respond back with a `token` string that represents the new access
-token. If a refresh token cookie is not provided by the browser, then this
-operation will fail.
+### Examples
 
-## `/api/user/{id}` GET
+#### Request
 
-This endpoint will attempt to get the user with ID `id`. It expects no JSON body
-but requires a `Bearer` token which is provided by: `/api/auth/login`,
-`/api/auth/register`, and `/api/auth/refresh` as an access token.
+```json
+{
+    "username": "xXSOULS_DEVOURERXx",
+    "password": "password1234",
+    "stay_signed_in": false
+}
+```
 
-## `/api/me` GET
+#### Response
 
-This endpoint will attempt to find the user that holds the access token provided
-as the `Bearer` token which is provided by: `/api/auth/login`,
-`/api/auth/register`, and `/api/auth/refresh`.
+```http
+HTTP/1.1 200 OK
+Set-Cookie: refresh_token=...; HttpOnly; SameSite=Strict; Path=/api/auth
+Content-Type: application/json
+```
 
-## `/api/logout` POST
+```json
+{
+    "token": "<jwt-access-token>",
+    "user": {
+        "id": 1234,
+        "username": "xXSOULS_DEVOURERXx",
+        "name": null,
+        "surname": null,
+        "created_at": "2026-12-2511:00:00Z",
+        "email": "json@gmail.com",
+        "role": 0,
+        "courses": []
+    }
+}
+```
 
-This endpoint does not expect a JSON body, only a bearer authorization as well
-as a refresh token cookie. It will delete a refresh cookie and make it invalid,
-so a user must login again in the next session.
+## `/api/auth/refresh/{id}` - POST
+
+Issues a new access token using the browser's refresh token cookie. Fails if
+the cookie is missing or invalid. It expects no request body.
+
+### Headers
+
+| Header | Value |
+| :---: | :---: |
+| `Cookie` | Refresh cookie managed by the browser. |
+
+### Path parameters
+
+| Parameter | Type | Description |
+| :---: | :---: | :--- |
+| `id` | `number` | ID of the user requesting a token refresh. |
+
+### Response
+
+| Field | Type | Description |
+| :---: | :---: | :--- |
+| `token` | `string` | The access token generated for the user, valid for 2 hours. |
+
+### Examples
+
+#### Response
+
+```http
+HTTP/1.1 200 OK
+Set-Cookie: refresh_token=...; HttpOnly; SameSite=Strict; Path=/api/auth
+Content-Type: application/json
+```
+
+```json
+{
+    "token": "<jwt-access-token>"
+}
+```
+
+## `/api/auth/logout` - POST
+
+Invalidates and clears the refresh cookie so the user is forced to log-in again.
+Expects no request body and responds with no JSON body unless it fails.
+
+### Headers
+
+| Header | Value |
+| :---: | :---: |
+| `Authorization` | `Bearer <jwt-access-token>` |
+| `Cookie` | Refresh cookie managed by the browser. |
+
+## `/api/user/{id}` - GET
+
+Fetches a user by ID. Expects no request body.
+
+### Headers
+
+| Header | Value |
+| :---: | :---: |
+| `Authorization` | `Bearer <jwt-access-token>` |
+| `Cookie` | Refresh cookie managed by the browser. |
+
+### Path parameters
+
+| Parameter | Type | Description |
+| :---: | :---: | :--- |
+| `id` | `number` | The ID of the user whose information to fetch. |
+
+### Response
+
+| Field | Type | Description |
+| :---: | :---: | :--- |
+| The JSON's body | `User` | The fetched user's payload. |
+
+### Examples
+
+#### Response
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+```
+
+```json
+{
+    "id": 1234,
+    "username": "xXSOULS_DEVOURERXx",
+    "name": null,
+    "surname": null,
+    "created_at": "2026-12-2511:00:00Z",
+    "email": "json@gmail.com",
+    "role": 0,
+    "courses": []
+}
+```
+
+## `/api/me` - GET
+
+Fethes a user by the access token. Expeects no request body.
+
+### Headers
+
+| Header | Value |
+| :---: | :---: |
+| `Authorization` | `Bearer <jwt-access-token>` |
+| `Cookie` | Refresh cookie managed by the browser. |
+
+### Response
+
+| Field | Type | Description |
+| :---: | :---: | :--- |
+| The JSON's body | `User` | The fetched user's payload. |
+
+### Examples
+
+#### Response
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+```
+
+```json
+{
+    "id": 1234,
+    "username": "xXSOULS_DEVOURERXx",
+    "name": null,
+    "surname": null,
+    "created_at": "2026-12-2511:00:00Z",
+    "email": "json@gmail.com",
+    "role": 0,
+    "courses": []
+}
+```

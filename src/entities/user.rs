@@ -13,10 +13,8 @@ pub struct Model {
         pub email: String,
         #[serde(skip_serializing)]
         pub password: String,
-        #[sea_orm(ignore)]
-        pub languages: Vec<(u8, u8)>,
         pub role: i16,
-        pub courses: Vec<i16>,
+        pub courses: Vec<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

@@ -4,7 +4,7 @@ use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter};
 use serde::Serialize;
 use tracing::debug;
 
-#[derive(Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub enum Language {
     English,
     Spanish,
@@ -17,7 +17,7 @@ pub enum Language {
     Japanese,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct Course {
     pub id: i64,
     pub slug: String,
@@ -57,7 +57,16 @@ impl Into<axum::response::Response> for Course {
 }
 
 impl Course {
-    pub fn new(slug: String, from: Language, to: Language) -> Self {
+    pub fn get_defaults() -> Vec<Self> {
+        // TODO: populate
+        vec![Self::new(
+            "spanish-english".to_string(),
+            Language::Spanish,
+            Language::English,
+        )]
+    }
+
+    pub fn new(slug: String, to: Language, from: Language) -> Self {
         Self {
             id: 0,
             slug,

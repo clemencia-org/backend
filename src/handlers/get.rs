@@ -1,9 +1,29 @@
-use crate::{auth_token, error, models::user::User, state::State};
-use axum::{extract, response::Response};
+use crate::{
+    auth_token, error,
+    models::{self, course::Course, user::User},
+    state::State,
+};
+use axum::{
+    extract,
+    response::{IntoResponse, Response},
+};
 use axum_extra::headers;
+use serde::Serialize;
 use tracing::debug;
 
 // /api/user/{id}
+
+#[derive(Serialize)]
+struct UserResp {
+    user: User,
+    courses: Vec<Course>,
+}
+
+impl Into<Response> for UserResp {
+    fn into(self) -> Response {
+        (axum::http::StatusCode::OK, axum::Json(self)).into_response()
+    }
+}
 pub async fn user(
     extract::State(state): extract::State<State>,
     extract::Path(id): extract::Path<i64>,
@@ -29,7 +49,15 @@ async fn try_user(
 
     debug!("Calling find_by_id with id: {id}");
 
-    Ok(User::find_by_id(&state.db, id).await?.into())
+    let user = User::find_by_id(&state.db, id).await?;
+    let course_ids = models::enrollment::courses(&state.db, id).await?;
+
+    let mut courses = Vec::new();
+    for id in course_ids {
+        courses.push(Course::find_by_id(&state.db, id).await?);
+    }
+
+    Ok(UserResp { user, courses }.into())
 }
 
 // /api/me
@@ -50,9 +78,14 @@ async fn try_me(
     auth: headers::Authorization<headers::authorization::Bearer>,
 ) -> Result<Response, error::Code> {
     let token = auth.token();
-    Ok(
-        User::find_by_id(&state.db, auth_token::get_user_id(state.secret, token)?)
-            .await?
-            .into(),
-    )
+
+    let user = User::find_by_id(&state.db, auth_token::get_user_id(state.secret, token)?).await?;
+    let course_ids = models::enrollment::courses(&state.db, user.id).await?;
+
+    let mut courses = Vec::new();
+    for id in course_ids {
+        courses.push(Course::find_by_id(&state.db, id).await?);
+    }
+
+    Ok(UserResp { user, courses }.into())
 }

@@ -14,6 +14,7 @@ mod models {
     pub mod course;
     pub mod refresh_token;
     pub mod user;
+    pub mod enrollment;
 }
 mod auth_token;
 mod error;

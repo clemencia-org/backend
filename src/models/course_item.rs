@@ -1,13 +1,15 @@
 use crate::{entities, error, models::block::Block};
-use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter};
-use tracing::debug;
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+use serde::Serialize;
 
+#[derive(Serialize)]
 pub enum Kind {
     Lesson,
     Exercise,
     Story,
 }
 
+#[derive(Serialize)]
 pub struct CourseItem {
     pub id: i64,
     pub kind: Kind,
@@ -28,8 +30,6 @@ impl TryFrom<i16> for Kind {
     }
 }
 
-
-
 impl CourseItem {
     async fn try_from_model(
         db: &sea_orm::DatabaseConnection,
@@ -48,15 +48,17 @@ impl CourseItem {
         })
     }
 
-    pub async fn try_from_vec(db: &sea_orm::DatabaseConnection, items: Vec<entities::course_item::Model>)
-        -> Result<Vec<Self>, error::Code> {
-            let mut v = Vec::with_capacity(items.len());
+    pub async fn try_from_vec(
+        db: &sea_orm::DatabaseConnection,
+        items: Vec<entities::course_item::Model>,
+    ) -> Result<Vec<Self>, error::Code> {
+        let mut v = Vec::with_capacity(items.len());
 
-            for item in items {
-                v.push(Self::try_from_model(db, item).await?);
-            }
+        for item in items {
+            v.push(Self::try_from_model(db, item).await?);
+        }
 
-            Ok(v)
+        Ok(v)
     }
 
     pub fn new(kind: Kind, course_id: i64) -> Self {

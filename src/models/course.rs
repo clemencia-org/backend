@@ -104,7 +104,7 @@ impl Course {
     }
 
     pub async fn get_items(
-        self,
+        &self,
         db: &sea_orm::DatabaseConnection,
     ) -> Result<Vec<CourseItem>, error::Code> {
         Ok(CourseItem::try_from_vec(

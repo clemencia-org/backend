@@ -1,6 +1,6 @@
 use crate::{
     auth_token, error,
-    models::{self, course::Course, user::User},
+    models::{self, course::Course, course_item::CourseItem, user::User},
     state::State,
 };
 use axum::{
@@ -12,7 +12,6 @@ use serde::Serialize;
 use tracing::debug;
 
 // /api/user/{id}
-
 #[derive(Serialize)]
 struct UserResp {
     user: User,
@@ -88,4 +87,34 @@ async fn try_me(
     }
 
     Ok(UserResp { user, courses }.into())
+}
+
+// /api/course/{slug}
+#[derive(Serialize)]
+struct CourseResp {
+    pub course: Course,
+    pub items: Vec<CourseItem>,
+}
+
+impl Into<Response> for CourseResp {
+    fn into(self) -> Response {
+        (axum::http::StatusCode::OK, axum::Json(self)).into_response()
+    }
+}
+
+pub async fn course(
+    extract::State(state): extract::State<State>,
+    extract::Path(slug): extract::Path<String>,
+) -> Response {
+    match try_course(state, slug).await {
+        Ok(resp) => resp,
+        Err(e) => e.into(),
+    }
+}
+
+async fn try_course(state: State, slug: String) -> Result<Response, error::Code> {
+    let course = Course::find_in_db(&state.db, slug).await?;
+    let items = course.get_items(&state.db).await?;
+
+    Ok(CourseResp { course, items }.into())
 }

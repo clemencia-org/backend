@@ -25,6 +25,8 @@ pub enum Code {
     InvalidLanguage,
     IO,
     InvalidCourseItemKind,
+    AccessTokenExpired,
+    UserAlreadyEnrolledInCourse,
 }
 
 #[derive(Serialize)]
@@ -34,7 +36,7 @@ pub struct Error {
 }
 
 impl From<std::io::Error> for Code {
-    fn from(value: std::io::Error) -> Self {
+    fn from(_: std::io::Error) -> Self {
         Self::IO
     }
 }
@@ -86,11 +88,14 @@ impl Into<Response> for Code {
             | Self::CouldNotDecodeHex
             | Self::CourseNotFound
             | Self::IO => Error::to_response(StatusCode::INTERNAL_SERVER_ERROR, self),
-            Self::UsernameAlreadyExists => Error::to_response(StatusCode::CONFLICT, self),
+            Self::UsernameAlreadyExists | Self::UserAlreadyEnrolledInCourse => {
+                Error::to_response(StatusCode::CONFLICT, self)
+            }
             Self::PasswordIncorrect
             | Self::NoRefreshCookieProvided
             | Self::InvalidRefreshToken
-            | Self::InvalidAccessToken => Error::to_response(StatusCode::UNAUTHORIZED, self),
+            | Self::InvalidAccessToken
+            | Self::AccessTokenExpired => Error::to_response(StatusCode::UNAUTHORIZED, self),
             Self::InvalidPayload
             | Self::InvalidEndpoint
             | Self::InvalidRole
@@ -129,6 +134,8 @@ impl Display for Code {
                 Self::InvalidLanguage => "Invalid language",
                 Self::IO => "I/O error",
                 Self::InvalidCourseItemKind => "Invalid course item kind",
+                Self::AccessTokenExpired => "Access token expired",
+                Self::UserAlreadyEnrolledInCourse => "User already enrolled in course",
                 _ => "Unknown",
             }
         )

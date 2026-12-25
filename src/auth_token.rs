@@ -2,6 +2,8 @@ use serde::{Deserialize, Serialize};
 use tracing::debug;
 use uuid::Uuid;
 
+use crate::error;
+
 #[derive(Serialize, Deserialize)]
 struct Claims {
     pub sub: String,
@@ -54,16 +56,27 @@ pub fn verify(secret: String, token: String, user_id: i64) -> anyhow::Result<boo
     Ok(result)
 }
 
-pub fn get_user_id(secret: String, token: &str) -> anyhow::Result<i64> {
+pub fn get_user_id(secret: String, token: &str) -> Result<i64, error::Code> {
     debug!("Getting user of: {token}");
 
-    let data = jsonwebtoken::decode::<Claims>(
-        token,
-        &jsonwebtoken::DecodingKey::from_secret(secret.as_bytes())?,
-        &jsonwebtoken::Validation::default(),
-    )?;
+    let Ok(key) = &jsonwebtoken::DecodingKey::from_secret(secret.as_bytes()) else {
+        return Err(error::Code::CouldNotDecodeHex);
+    };
+
+    let Ok(data) = jsonwebtoken::decode::<Claims>(token, key, &jsonwebtoken::Validation::default())
+    else {
+        return Err(error::Code::CouldNotDecodeHex);
+    };
 
     debug!("Got id {}", data.claims.sub);
 
-    Ok(data.claims.sub.parse()?)
+    if data.claims.exp <= chrono::Utc::now().timestamp() as usize {
+        return Err(error::Code::AccessTokenExpired);
+    }
+
+    let Ok(id) = data.claims.sub.parse() else {
+        return Err(error::Code::Unknown);
+    };
+
+    Ok(id)
 }

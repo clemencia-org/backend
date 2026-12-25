@@ -25,6 +25,7 @@ mod error;
 mod handlers {
     pub mod get;
     pub mod post;
+    pub mod put;
 }
 mod languages;
 mod state;
@@ -96,6 +97,8 @@ async fn main() {
         )
         .route("/api/user/{id}", axum::routing::get(handlers::get::user))
         .route("/api/me", axum::routing::get(handlers::get::me))
+        .route("/api/course/{slug}", axum::routing::get(handlers::get::course))
+        .route("/api/enroll/{slug}", axum::routing::put(handlers::put::enroll))
         .fallback(fallback)
         .with_state(state);
 

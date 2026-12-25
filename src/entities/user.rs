@@ -14,7 +14,6 @@ pub struct Model {
         #[serde(skip_serializing)]
         pub password: String,
         pub role: i16,
-        pub courses: Vec<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

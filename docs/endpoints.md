@@ -39,7 +39,7 @@ For a list of error codes, see [the error codes doc](./error-codes.md).
 | :---: | :---: | :---: | :---: | :--- |
 | `POST` | `/api/auth/register` | None | JSON | A JSON of `token`, `user`, as well as a cookie. |
 | `POST` | `/api/auth/login` | None | JSON | A JSON of `token`, `user`, as well as a cookie. |
-| `POST` | `/api/auth/refresh{id}` | Refresh cookie | None | A JSON of `token`. |
+| `POST` | `/api/auth/refresh/{id}` | Refresh cookie | None | A JSON of `token`. |
 | `POST` | `/api/auth/logout` | Bearer token and refresh cookie | None | None, and clears the cookie. |
 | `GET` | `/api/user/{id}` | Bearer token | None | A JSON of `user`. |
 | `GET` | `/api/me` | Bearer token | None | A JSON of `user`. |

@@ -23,7 +23,6 @@ pub struct User {
     #[serde(skip_serializing)]
     pub password: String,
     pub role: Role,
-    pub courses: Vec<String>,
 }
 
 impl TryInto<Role> for i16 {
@@ -52,7 +51,6 @@ impl TryFrom<entities::user::Model> for User {
             email: user.email,
             password: user.password,
             role: user.role.try_into()?,
-            courses: user.courses,
         })
     }
 }
@@ -81,7 +79,6 @@ impl User {
             email,
             password: hash_password(&password)?,
             role: Role::Member,
-            courses: Vec::new(),
         })
     }
 
@@ -131,7 +128,6 @@ impl User {
             email: sea_orm::Set(self.email),
             password: sea_orm::Set(self.password),
             role: sea_orm::Set(Role::Member as i16),
-            courses: sea_orm::Set(Vec::new()),
         };
 
         let inserted = active

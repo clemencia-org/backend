@@ -54,6 +54,7 @@ This type is a description of a course item.
 | `id` | `number` | The ID of the course item. |
 | `kind` | `string` | The course item's kind, one of: "Lesson", "Exercise", "Story". |
 | `blocks` | `Block[]` | The course item's blocks. |
+| `title` | `string` | The course item's title. |
 
 ## `Block`
 
@@ -66,3 +67,5 @@ This type describes a course item's contents.
 | `image` | `string?` | The block's image resource's endpoint. |
 | `audio` | `string?` | The block's audio resource's endpoint. |
 | `answer` | `string?` | The block's answer, in case it is an exercise. |
+| `pool` | `string[15]?` | The block's answer pool, i.e., the pool of possible answers to choose from in case the block represents a multiple choice question. |
+| `input` | `boolean` | Whether the block takes text input or not. |

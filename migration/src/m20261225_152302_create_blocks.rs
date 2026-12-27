@@ -1,4 +1,4 @@
-use sea_orm_migration::{prelude::*, schema::*};
+use sea_orm_migration::prelude::*;
 
 pub struct Migration;
 
@@ -27,6 +27,12 @@ impl MigrationTrait for Migration {
                     .col(ColumnDef::new(Blocks::Image).string().null())
                     .col(ColumnDef::new(Blocks::Audio).string().null())
                     .col(ColumnDef::new(Blocks::Answer).string().null())
+                    .col(
+                        ColumnDef::new(Blocks::Pool)
+                            .array(ColumnType::String(StringLen::None))
+                            .null(),
+                    )
+                    .col(ColumnDef::new(Blocks::Input).boolean().not_null())
                     .foreign_key(
                         ForeignKey::create()
                             .from(Blocks::Table, Blocks::ItemId)
@@ -55,6 +61,8 @@ enum Blocks {
     Image,
     Audio,
     Answer,
+    Pool,
+    Input,
 }
 
 #[derive(DeriveIden)]

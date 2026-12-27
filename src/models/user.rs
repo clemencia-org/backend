@@ -69,15 +69,15 @@ impl Into<axum::response::Response> for User {
 }
 
 impl User {
-    pub fn new(username: String, email: String, password: String) -> Result<Self, error::Code> {
+    pub fn new(username: &String, email: &String, password: &String) -> Result<Self, error::Code> {
         Ok(Self {
             id: 0,
-            username,
+            username: username.to_string(),
             name: None,
             surname: None,
             created_at: chrono::Utc::now(),
-            email,
-            password: hash_password(&password)?,
+            email: email.to_string(),
+            password: hash_password(password)?,
             role: Role::Member,
         })
     }
@@ -92,7 +92,7 @@ impl User {
             .filter(entities::user::Column::Id.eq(id))
             .one(db)
             .await
-            .inspect_err(|e| debug!("Could not find user with id {id}: {e}"))?;
+            .inspect_err(|e| tracing::error!("Could not find user with id {id}: {e}"))?;
 
         match user {
             Some(model) => Ok(model.try_into()?),
@@ -133,7 +133,7 @@ impl User {
         let inserted = active
             .insert(db)
             .await
-            .inspect_err(|e| debug!("Inserting user failed: {e}"))?;
+            .inspect_err(|e| tracing::error!("Inserting user failed: {e}"))?;
 
         Ok(inserted.try_into()?)
     }

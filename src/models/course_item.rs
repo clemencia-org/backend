@@ -1,8 +1,8 @@
 use crate::{entities, error, models::block::Block};
-use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter};
 use serde::Serialize;
 
-#[derive(Serialize)]
+#[derive(Serialize, strum::EnumIter)]
 pub enum Kind {
     Lesson,
     Exercise,
@@ -16,14 +16,15 @@ pub struct CourseItem {
     #[serde(skip_serializing)]
     pub course_id: i64,
     pub blocks: Vec<Block>,
+    pub title: String,
 }
 
 #[derive(Serialize)]
 pub struct CourseItemResp {
     pub id: i64,
     pub kind: Kind,
-    pub blocks: Vec<Block>
-
+    pub blocks: Vec<Block>,
+    pub title: String,
 }
 
 impl TryFrom<i16> for Kind {
@@ -51,19 +52,19 @@ impl CourseItem {
                 id: b.id,
                 title: b.title,
                 body: b.body,
-                image: b.image.map(|id| {
-                    format!("/api/image/{course}/{item}/{id}")
-                }),
-                audio: b.audio.map(|id| {
-                    format!("/api/audio/{course}/{item}/{id}")
-                }),
-                answer: b.answer
-            }).collect();
+                image: b.image.map(|id| format!("/api/image/{course}/{item}/{id}")),
+                audio: b.audio.map(|id| format!("/api/audio/{course}/{item}/{id}")),
+                answer: b.answer,
+                pool: b.pool,
+                input: b.input,
+            })
+            .collect();
 
         CourseItemResp {
             id: self.id,
             kind: self.kind,
-            blocks
+            blocks,
+            title: self.title,
         }
     }
 
@@ -80,7 +81,8 @@ impl CourseItem {
             id: item.id,
             kind: item.kind.try_into()?,
             course_id: item.course_id,
-            blocks: Block::from_vec(blocks),
+            blocks: Block::from_vec(blocks)?,
+            title: item.title,
         })
     }
 
@@ -103,10 +105,11 @@ impl CourseItem {
             kind,
             course_id,
             blocks: Vec::new(),
+            title: String::new(),
         }
     }
 
-    pub fn block(mut self, block: Block) -> Self {
+    pub fn block(&mut self, block: Block) -> &mut Self {
         self.blocks.push(block);
         self
     }
@@ -124,5 +127,24 @@ impl CourseItem {
             Some(model) => Ok(Self::try_from_model(db, model).await?),
             None => Err(error::Code::Unknown),
         }
+    }
+
+    pub async fn register_in_db(
+        self,
+        db: &sea_orm::DatabaseConnection,
+    ) -> Result<Self, error::Code> {
+        let active = entities::course_item::ActiveModel {
+            id: sea_orm::ActiveValue::NotSet,
+            kind: sea_orm::Set(self.kind as i16),
+            course_id: sea_orm::Set(self.course_id),
+            title: sea_orm::Set(self.title),
+        };
+
+        let inserted = active
+            .insert(db)
+            .await
+            .inspect_err(|e| tracing::error!("Inserting course item failed: {e}"))?;
+
+        Ok(Self::try_from_model(db, inserted).await?)
     }
 }

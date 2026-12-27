@@ -26,6 +26,7 @@ pub enum Code {
     IO,
     InvalidCourseItemKind,
     UserAlreadyEnrolledInCourse,
+    AnswerPoolTooLarge,
 }
 
 #[derive(Serialize)]
@@ -98,7 +99,8 @@ impl Into<Response> for Code {
             | Self::InvalidEndpoint
             | Self::InvalidRole
             | Self::InvalidLanguage
-            | Self::InvalidCourseItemKind => Error::to_response(StatusCode::BAD_REQUEST, self),
+            | Self::InvalidCourseItemKind
+            | Self::AnswerPoolTooLarge => Error::to_response(StatusCode::BAD_REQUEST, self),
         }
     }
 }
@@ -133,6 +135,7 @@ impl Display for Code {
                 Self::IO => "I/O error",
                 Self::InvalidCourseItemKind => "Invalid course item kind",
                 Self::UserAlreadyEnrolledInCourse => "User already enrolled in course",
+                Self::AnswerPoolTooLarge => "Answer pool too large",
                 _ => "Unknown",
             }
         )

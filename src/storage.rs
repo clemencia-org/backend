@@ -1,7 +1,7 @@
 use std::{
     fs,
     io::{self, Write},
-    path::{self, Path, PathBuf},
+    path::{Path, PathBuf},
 };
 
 use crate::error;

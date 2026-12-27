@@ -13,6 +13,8 @@ pub struct Model {
     pub image: Option<String>,
     pub audio: Option<String>,
     pub answer: Option<String>,
+    pub pool: Option<Vec<String>>,
+    pub input: bool,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

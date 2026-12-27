@@ -2,7 +2,16 @@ use axum::response::IntoResponse;
 use dotenv::dotenv;
 use models::course::Course;
 use state::State;
-use tracing::debug;
+use strum::IntoEnumIterator;
+use tracing::{debug, info};
+
+use crate::models::{
+    block::Block,
+    course::Language,
+    course_item::{self, CourseItem},
+    enrollment::enroll,
+    user::User,
+};
 
 mod entities {
     pub mod block;
@@ -26,13 +35,43 @@ mod handlers {
     pub mod get;
     pub mod post;
 }
-mod languages;
 mod state;
 mod storage;
 mod validated;
 
 static DEFAULT_PORT: &str = "8080";
 static DEFAULT_ADDR: &str = "0.0.0.0";
+
+pub async fn generate_test_data(db: &sea_orm::DatabaseConnection) -> Result<(), error::Code> {
+    for language in Language::iter() {
+        for kind in course_item::Kind::iter() {
+            let course = Course::find_by_from_to(db, &language, &Language::Spanish).await?;
+            let mut item = CourseItem::new(kind, course.id);
+
+            for c in ('a'..='z').map(|c| c.to_string()).collect::<Vec<String>>() {
+                let block = Block::new().title(&c).body(&c).answer(&c).input(true);
+                item.block(block);
+            }
+
+            item.register_in_db(db).await?;
+        }
+    }
+
+    for c in ('a'..='z').map(|c| c.to_string()).collect::<Vec<String>>() {
+        let user = User::new(&c, &c, &c)?;
+        let user = user.register_in_db(db).await?;
+
+        let mut byte = [0u8; 1];
+        getrandom::fill(&mut byte)?;
+        let byte = byte[0];
+
+        if byte & 1 == 1 {
+            enroll(db, user.id, (byte % 10).into()).await?
+        }
+    }
+
+    Ok(())
+}
 
 #[tokio::main]
 async fn main() {
@@ -52,23 +91,40 @@ async fn main() {
 
     // Register default courses
     for course in Course::get_defaults() {
-        let _ = course.clone().register_in_db(&db).await.inspect_err(|e| {
-            debug!(
-                "Could not register default course {:?}-{:?}: {e}",
-                course.to, course.from
+        let course = course.clone().register_in_db(&db).await.inspect_err(|e| {
+            tracing::error!(
+                "Could not register default course {}-{}: {e}",
+                course.to.to_string().to_lowercase(),
+                course.from.to_string().to_lowercase()
             )
         });
+
+        match course {
+            Ok(course) => debug!(
+                "Inserted course {}-{} with ID {}",
+                course.to.to_string().to_lowercase(),
+                course.from.to_string().to_lowercase(),
+                course.id
+            ),
+            Err(_) => {}
+        }
     }
 
+    // If debug build, generate test data.
+    #[cfg(debug_assertions)]
+    generate_test_data(&db)
+        .await
+        .expect("Error while generating test data");
+
+    info!("Server up");
+
     // Get address from cmdline if provided
-    let addr = std::env::args()
-        .nth(1)
-        .unwrap_or_else(|| DEFAULT_ADDR.to_string());
+    let addr = std::env::args().nth(1).unwrap_or(DEFAULT_ADDR.to_string());
 
     // Get port from cmdline if provided
     let port: u16 = std::env::args()
         .nth(2)
-        .unwrap_or_else(|| DEFAULT_PORT.to_string())
+        .unwrap_or(DEFAULT_PORT.to_string())
         .parse()
         .unwrap();
 

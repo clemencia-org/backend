@@ -2,7 +2,6 @@ use crate::{entities, error};
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, TransactionTrait};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use tracing::debug;
 
 #[derive(Serialize)]
 pub struct RefreshToken {
@@ -52,7 +51,7 @@ impl RefreshToken {
         active
             .insert(db)
             .await
-            .inspect_err(|e| debug!("Inserting refresh token failed: {e}"))?;
+            .inspect_err(|e| tracing::error!("Inserting refresh token failed: {e}"))?;
 
         Ok(bytes)
     }
@@ -99,7 +98,7 @@ impl RefreshToken {
         active
             .update(&txn)
             .await
-            .inspect_err(|e| debug!("Updating refresh token failed: {e}"))?;
+            .inspect_err(|e| tracing::error!("Updating refresh token failed: {e}"))?;
 
         txn.commit().await?;
         Ok((bytes, expiry))
@@ -135,7 +134,7 @@ impl RefreshToken {
         active
             .delete(db)
             .await
-            .inspect_err(|e| debug!("Removing refresh token failed: {e}"))?;
+            .inspect_err(|e| tracing::error!("Removing refresh token failed: {e}"))?;
 
         Ok(())
     }

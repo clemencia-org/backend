@@ -34,7 +34,8 @@ pub async fn courses(
     let courses = entities::enrollment::Entity::find()
         .filter(entities::enrollment::Column::UserId.eq(user_id))
         .all(db)
-        .await.inspect_err(|e| debug!("Finding user's enrolled courses failed: {e}"))?;
+        .await
+        .inspect_err(|e| tracing::error!("Finding user's enrolled courses failed: {e}"))?;
 
     let (_, courses) = unzip(into_enrollments(courses));
 

@@ -38,7 +38,7 @@ pub fn verify(secret: String, token: String, user_id: i64) -> anyhow::Result<boo
         &jsonwebtoken::DecodingKey::from_secret(secret.as_bytes())?,
         &jsonwebtoken::Validation::default(),
     )
-    .inspect_err(|e| debug!("Failed to decode token: {e}"))?;
+    .inspect_err(|e| tracing::error!("Failed to decode token: {e}"))?;
 
     debug!("token user id: {}, actual id: {user_id}", data.claims.sub);
 

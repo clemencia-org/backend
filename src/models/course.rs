@@ -3,7 +3,6 @@ use axum::response::IntoResponse;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter};
 use serde::Serialize;
 use strum::IntoEnumIterator;
-use tracing::debug;
 
 #[derive(Debug, Clone, Serialize, strum::EnumIter, strum::Display)]
 pub enum Language {
@@ -70,7 +69,7 @@ impl Course {
 
         for language in Language::iter() {
             vec.push(Self::new(
-                format!("spanish-{}", language.to_string().to_lowercase()),
+                &format!("spanish-{}", language.to_string().to_lowercase()),
                 language,
                 Language::Spanish,
             ));
@@ -79,13 +78,29 @@ impl Course {
         vec
     }
 
-    pub fn new(slug: String, to: Language, from: Language) -> Self {
+    pub fn new(slug: &String, to: Language, from: Language) -> Self {
         Self {
             id: 0,
-            slug,
+            slug: slug.to_string(),
             from,
             to,
         }
+    }
+
+    pub async fn find_by_from_to(
+        db: &sea_orm::DatabaseConnection,
+        from: &Language,
+        to: &Language,
+    ) -> Result<Self, error::Code> {
+        Ok(Self::find_in_db(
+            db,
+            format!(
+                "{}-{}",
+                to.to_string().to_lowercase(),
+                from.to_string().to_lowercase()
+            ),
+        )
+        .await?)
     }
 
     pub async fn find_in_db(
@@ -146,7 +161,7 @@ impl Course {
         let inserted = active
             .insert(db)
             .await
-            .inspect_err(|e| debug!("Inserting course failed: {e}"))?;
+            .inspect_err(|e| tracing::error!("Inserting course failed: {e}"))?;
 
         Ok(inserted.try_into()?)
     }

@@ -71,7 +71,7 @@ async fn try_register(
         return Err(error::Code::UsernameAlreadyExists);
     }
 
-    let user = User::new(req.username, req.email, req.password)?;
+    let user = User::new(&req.username, &req.email, &req.password)?;
     let user = user.register_in_db(&state.db).await?;
 
     let token = auth_token::new(state.secret, user.id)?;

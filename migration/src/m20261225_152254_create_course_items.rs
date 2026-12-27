@@ -1,4 +1,4 @@
-use sea_orm_migration::{prelude::*, schema::*};
+use sea_orm_migration::prelude::*;
 
 pub struct Migration;
 
@@ -29,6 +29,7 @@ impl MigrationTrait for Migration {
                             .big_integer()
                             .not_null(),
                     )
+                    .col(ColumnDef::new(CourseItems::Title).string().not_null())
                     .foreign_key(
                         ForeignKey::create()
                             .from(CourseItems::Table, CourseItems::CourseId)
@@ -53,6 +54,7 @@ enum CourseItems {
     Id,
     Kind,
     CourseId,
+    Title,
 }
 
 #[derive(DeriveIden)]
